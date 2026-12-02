@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RoutenDealz – inneres Installationsskript, läuft im LXC.
-# Versions-Marker: ROUTENDEALZ-INNER-VERSION 2
+# Versions-Marker: ROUTENDEALZ-INNER-VERSION 3
 set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/opt/routendealz}"
@@ -93,7 +93,10 @@ chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 msg_info "Richte systemd-Service ein"
 install -m 0644 "$APP_DIR/systemd/routendealz.service" /etc/systemd/system/routendealz.service
 systemctl daemon-reload
-systemctl enable --now routendealz >/dev/null 2>&1 || systemctl restart routendealz
+systemctl enable routendealz >/dev/null 2>&1 || true
+# Immer neu starten: `enable --now` ist bei bereits laufendem Service ein No-op,
+# wodurch ein Update den alten Code weiterlaufen lässt.
+systemctl restart routendealz
 
 msg_info "Warte auf die API"
 for _ in $(seq 1 30); do
