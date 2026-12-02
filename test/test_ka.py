@@ -108,3 +108,11 @@ def test_detail_koordinaten():
     assert data["lat"] == 50.83348728720957
     assert data["lon"] == 12.878272415273413
     assert data["locality"] == "Chemnitz - Altendorf"
+
+
+def test_free_pfad():
+    s = scraper()
+    assert s._search_url("x", "09116", 10, 1, None).startswith("https://www.kleinanzeigen.de/")
+    import inspect
+    src = inspect.getsource(s.search_free)
+    assert "/s-zu-verschenken/c192" in src

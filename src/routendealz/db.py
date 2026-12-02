@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     goal_lon        REAL NOT NULL,
     query           TEXT NOT NULL,
     queries         TEXT,
+    mode            TEXT NOT NULL DEFAULT 'query',
     category_id     TEXT,
     max_detour_min  REAL,
     radius_km       INTEGER NOT NULL DEFAULT 10,
@@ -100,6 +101,7 @@ CREATE TABLE IF NOT EXISTS searches (
     goal_lon        REAL NOT NULL,
     query           TEXT NOT NULL,
     queries         TEXT,
+    mode            TEXT NOT NULL DEFAULT 'query',
     category_id     TEXT,
     max_detour_min  REAL,
     radius_km       INTEGER NOT NULL DEFAULT 10,
@@ -146,8 +148,8 @@ class Database:
     def _migrate(self) -> None:
         """Fehlende Spalten nachziehen (ältere Container weiterverwenden)."""
         wanted = {
-            "jobs": {"exact_detour": "INTEGER", "queries": "TEXT"},
-            "searches": {"queries": "TEXT"},
+            "jobs": {"exact_detour": "INTEGER", "queries": "TEXT", "mode": "TEXT"},
+            "searches": {"queries": "TEXT", "mode": "TEXT"},
             "results": {
                 "shipping": "INTEGER",
                 "detour_source": "TEXT",
@@ -232,6 +234,7 @@ class Database:
         fields = {
             "user_id": None,
             "queries": None,
+            "mode": "query",
             "category_id": None,
             "max_detour_min": None,
             "radius_km": 10,
@@ -345,6 +348,7 @@ class Database:
         fields = {
             "user_id": None,
             "queries": None,
+            "mode": "query",
             "name": "",
             "category_id": None,
             "max_detour_min": None,

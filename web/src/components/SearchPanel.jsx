@@ -162,7 +162,7 @@ function Summary({ form, job, onExpand, busy }) {
         <div className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--faint)' }}>
           {busy
             ? `PLZ ${job?.plzDone ?? 0}/${job?.plzTotal || '–'} · ${Math.round(job?.progress ?? 0)} %`
-            : `${form.queries.join(', ') || 'Suchbegriff'}${form.maxDetourMin ? ` · max. ${form.maxDetourMin} Min. Umweg` : ''}`}
+            : `${form.mode === 'free' ? 'Zu verschenken' : form.queries.join(', ') || 'Suchbegriff'}${form.maxDetourMin ? ` · max. ${form.maxDetourMin} Min. Umweg` : ''}`}
         </div>
       </div>
       <button className="btn btn-ghost shrink-0 px-3 text-xs" onClick={onExpand}>
@@ -186,7 +186,9 @@ export default function SearchPanel({
   const set = (key) => (value) => setForm({ ...form, [key]: value })
   const [saving, setSaving] = useState(false)
   const canSubmit =
-    form.start.trim().length > 1 && form.goal.trim().length > 1 && (form.queries?.length || 0) > 0
+    form.start.trim().length > 1 &&
+    form.goal.trim().length > 1 &&
+    (form.mode === 'free' || (form.queries?.length || 0) > 0)
 
   if (condensed) {
     return <Summary form={form} job={job} onExpand={onExpand} busy={busy} />
@@ -231,7 +233,43 @@ export default function SearchPanel({
         />
       </div>
 
-      <QueryInput values={form.queries || []} onChange={set('queries')} />
+      <div className="grid grid-cols-2 gap-1 rounded-xl border p-1" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+        {[
+          ['query', 'Suchbegriffe'],
+          ['free', 'Nur verschenken'],
+        ].map(([key, label]) => {
+          const active = (form.mode || 'query') === key
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => set('mode')(key)}
+              className="rounded-lg px-2 py-1.5 text-[12px] font-medium transition"
+              style={
+                active
+                  ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
+                  : { color: 'var(--muted)' }
+              }
+              title={
+                key === 'free'
+                  ? 'Alle Verschenk-Anzeigen auf der Route – ohne Suchbegriff, alle Kategorien'
+                  : 'Nach Begriffen suchen (mehrere möglich)'
+              }
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+
+      {(form.mode || 'query') === 'free' ? (
+        <p className="rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)', color: 'var(--muted)' }}>
+          Durchsucht die Kategorie <span style={{ color: 'var(--text)' }}>Verschenken</span> in allen
+          Sachkategorien – ohne Suchbegriff. Ideal für Sofas, Fahrräder, Werkzeug &amp; Co.
+        </p>
+      ) : (
+        <QueryInput values={form.queries || []} onChange={set('queries')} />
+      )}
 
       <div className="grid grid-cols-2 gap-2.5">
         <div>

@@ -28,6 +28,9 @@ from .config import Config
 log = logging.getLogger("routendealz.ka")
 
 BASE = "https://www.kleinanzeigen.de"
+# Eigene Kategorie "Verschenken": alles, was in allen Sachkategorien
+# kostenlos abgegeben wird – ohne Suchbegriff.
+FREE_PATH = "/s-zu-verschenken/c192"
 PLZ_RE = re.compile(r"^(\d{5})\s+(.+)$")
 DATE_RE = re.compile(r"^\d{2}\.\d{2}\.\d{4}$")
 PRICE_RE = re.compile(r"(-?\d[\d.,]*)\s*€")
@@ -134,6 +137,24 @@ class KaScraper:
         if best:
             self._loc[key] = best
         return best
+
+    async def search_free(
+        self,
+        plz: str,
+        radius_km: int | None = None,
+        page: int = 1,
+        location_id: str | None = None,
+    ) -> dict:
+        """Nur Verschenk-Anzeigen (Kategorie 192), alle Sachkategorien."""
+        radius = radius_km or self.cfg.ka_radius_km
+        loc_id = location_id or await self.location_id(plz)
+        params: dict[str, Any] = {"radius": radius, "page": page}
+        if loc_id:
+            params["locationId"] = loc_id
+        else:
+            params["locationName"] = plz
+        html = await self._get(BASE + FREE_PATH, params)
+        return self.parse(html, plz=plz, page=page, radius_km=radius)
 
     async def search(
         self,

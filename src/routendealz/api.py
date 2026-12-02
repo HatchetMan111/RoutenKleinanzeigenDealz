@@ -50,6 +50,7 @@ class GeoIn(BaseModel):
 class JobIn(GeoIn):
     query: str = Field(default="", max_length=400)
     queries: list[str] | None = None
+    mode: str = Field(default="query", pattern="^(query|free)$")
     maxDetourMin: float | None = Field(default=None, ge=0, le=600)
     radiusKm: int = Field(default=10, ge=1, le=200)
     categoryId: str | None = None
@@ -127,6 +128,7 @@ def job_payload(job: dict, max_detour: float | None = None) -> dict:
         "error": job["error"],
         "query": job["query"],
         "queries": json.loads(job["queries"]) if job.get("queries") else [job["query"]],
+        "mode": job.get("mode") or "query",
         "start": job["start_label"],
         "goal": job["goal_label"],
         "startLat": job["start_lat"],
@@ -254,8 +256,10 @@ async def autocomplete(q: str = Query(min_length=2, max_length=120)) -> list[dic
 async def create_job(payload: JobIn, request: Request) -> dict:
     a, b = await geocode_pair(payload.start, payload.goal)
     terms = parse_terms(payload.query, payload.queries)
-    if not terms:
+    if not terms and payload.mode != "free":
         raise HTTPException(status_code=400, detail="Mindestens einen Suchbegriff angeben")
+    if payload.mode == "free":
+        terms = ["Zu verschenken"]
     job_id = ENGINE.start_job(
         user_id=user_or_none(request),
         start_label=a["label"],
@@ -266,6 +270,7 @@ async def create_job(payload: JobIn, request: Request) -> dict:
         goal_lon=b["lon"],
         query=terms[0],
         queries=json.dumps(terms, ensure_ascii=False),
+        mode=payload.mode,
         category_id=payload.categoryId,
         max_detour_min=payload.maxDetourMin,
         radius_km=payload.radiusKm,
@@ -285,6 +290,7 @@ async def jobs(request: Request) -> list[dict]:
                 "status": job["status"],
                 "query": job["query"],
         "queries": json.loads(job["queries"]) if job.get("queries") else [job["query"]],
+        "mode": job.get("mode") or "query",
                 "start": job["start_label"],
                 "goal": job["goal_label"],
                 "createdAt": job["created_at"],
@@ -338,11 +344,13 @@ async def searches(request: Request) -> list[dict]:
 async def create_search(payload: SearchIn, request: Request) -> dict:
     a, b = await geocode_pair(payload.start, payload.goal)
     terms = parse_terms(payload.query, payload.queries)
-    if not terms:
+    if not terms and payload.mode != "free":
         raise HTTPException(status_code=400, detail="Mindestens einen Suchbegriff angeben")
+    if payload.mode == "free":
+        terms = ["Zu verschenken"]
     search_id = DB.create_search(
         user_id=user_or_none(request),
-        name=payload.name or ", ".join(terms),
+        name=payload.name or ("Zu verschenken" if payload.mode == "free" else ", ".join(terms)),
         start_label=a["label"],
         start_lat=a["lat"],
         start_lon=a["lon"],
@@ -351,6 +359,7 @@ async def create_search(payload: SearchIn, request: Request) -> dict:
         goal_lon=b["lon"],
         query=terms[0],
         queries=json.dumps(terms, ensure_ascii=False),
+        mode=payload.mode,
         category_id=payload.categoryId,
         max_detour_min=payload.maxDetourMin,
         radius_km=payload.radiusKm,

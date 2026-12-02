@@ -52,6 +52,9 @@ der API, Oberfläche und den Wächter für gespeicherte Suchen zusammen startet.
 6. **Mehrfachsuche** – Für jeden Begriff wird pro PLZ eine Trefferliste geholt und
    zusammengeführt; gleiche Anzeigen tragen dann alle passenden Begriffe. Zwei Begriffe
    verdoppeln die Abfragen, daher bleibt die Drosselung bei 1,3 s pro Abruf.
+7. **Nur verschenken** – Statt Suchbegriffen wird die Kategorie `c192` („Verschenken“)
+   abgefragt. Die enthält Anzeigen aus allen Sachkategorien und liefert pro PLZ
+   hunderte Treffer; gefiltert wird danach über Umweg und Preis (0 €).
 
 ### Wie routedealz.de das technisch macht
 
@@ -72,6 +75,8 @@ Kleinanzeigen Treffer aus ganz Deutschland.
 - **Genauer Umweg** über die exakte Position jeder Anzeige (Detailseite), nicht nur PLZ
 - **Mehrere Suchbegriffe** gleichzeitig (bis zu 8, auch aus verschiedenen Kategorien):
   pro PLZ eine Abfrage je Begriff, gleiche Anzeigen werden zusammengeführt
+- **Nur verschenken** als eigener Modus: durchsucht die Kleinanzeigen-Kategorie
+  „Verschenken" (c192) in **allen Sachkategorien** – Sofa, Fahrrad, Werkzeug, Möbel …
 - **Filter**: Preisspanne, nur verschenken, nur VB, Versand, mit Bild
 - **Sortierung** nach Umweg, Streckenreihenfolge (km), Preis oder Distanz
 - **Karte** mit Grundroute und einem Marker je Treffer (Leaflet, OSM)
@@ -128,7 +133,7 @@ Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 | `GET` | `/api/health` | Status, Version, Nutzerzahl |
 | `GET` | `/api/config` | wirksame Konfiguration |
 | `GET` | `/api/autocomplete?q=` | Ortsvorschläge |
-| `POST` | `/api/jobs` | Suche starten `{start, goal, queries:[...], radiusKm, maxDetourMin, exactDetour}` |
+| `POST` | `/api/jobs` | Suche starten `{start, goal, queries:[...], mode:"query"\|"free", radiusKm, maxDetourMin, exactDetour}` |
 | `GET` | `/api/jobs/<id>` | Job-Status, Fortschritt, Treffer |
 | `GET` | `/api/jobs` | letzte Jobs |
 | `GET` | `/api/detail?url=` | Beschreibung/Zustand einer Anzeige |

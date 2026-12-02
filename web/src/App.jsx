@@ -14,6 +14,7 @@ const initialForm = {
   start: '',
   goal: '',
   queries: [],
+  mode: 'query',
   radiusKm: 10,
   maxDetourMin: 20,
   categoryId: '',
@@ -90,7 +91,8 @@ export default function App() {
       const payload = {
         start: values.start,
         goal: values.goal,
-        queries: values.queries,
+        mode: values.mode || 'query',
+        queries: values.mode === 'free' ? [] : values.queries,
         radiusKm: Number(values.radiusKm) || 10,
         categoryId: values.categoryId || null,
         maxDetourMin: values.maxDetourMin ? Number(values.maxDetourMin) : null,
@@ -115,7 +117,10 @@ export default function App() {
       try {
         await api.createSearch({
           ...values,
-          name: values.name || `${values.queries.join(', ')} · ${values.start} → ${values.goal}`,
+          queries: values.mode === 'free' ? [] : values.queries,
+          name:
+            values.name ||
+            `${values.mode === 'free' ? 'Zu verschenken' : values.queries.join(', ')} · ${values.start} → ${values.goal}`,
           radiusKm: Number(values.radiusKm) || 10,
           maxDetourMin: values.maxDetourMin ? Number(values.maxDetourMin) : null,
           exactDetour: values.exactDetour !== false,

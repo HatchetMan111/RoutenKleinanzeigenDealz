@@ -113,17 +113,25 @@ class Engine:
 
     # ── Ein PLZ-Segment ─────────────────────────────────────────────────────
     async def fetch_plz(
-        self, query: str, plz: str, radius: int, category: str | None
+        self,
+        query: str,
+        plz: str,
+        radius: int,
+        category: str | None,
+        mode: str = "query",
     ) -> tuple[list[dict], bool]:
         """Treffer einer PLZ; zweites Element = aus dem Speicher."""
-        key = cache_key(query, plz, radius, category)
+        key = cache_key(f"free:{mode}" if mode == "free" else query, plz, radius, category)
         cached = self.db.cache_get(key, self.cfg.cache_ttl_min)
         if cached is not None:
             return cached.get("listings", []), True
         listings: list[dict] = []
         for page in range(1, self.cfg.ka_max_pages + 1):
             try:
-                res = await self.ka.search(query, plz, radius, page, category)
+                if mode == "free":
+                    res = await self.ka.search_free(plz, radius, page)
+                else:
+                    res = await self.ka.search(query, plz, radius, page, category)
             except Gedrosselt as exc:
                 log.warning("Kleinanzeigen gedrosselt bei %s: %s", plz, exc)
                 break
@@ -159,14 +167,15 @@ class Engine:
                 return
 
             radius = job["radius_km"] or self.cfg.ka_radius_km
-            queries = job_queries(job)
+            mode = job.get("mode") or "query"
+            queries = job_queries(job) if mode != "free" else ["Zu verschenken"]
             for idx, stop in enumerate(stops, start=1):
                 # Mehrere Begriffe auf einmal: pro PLZ jede Suche abfragen und
                 # gleiche Anzeigen zusammenführen (mit allen Trefferbegriffen).
                 merged: dict[str, dict] = {}
                 for term in queries:
                     listings, _ = await self.fetch_plz(
-                        term, stop["plz"], radius, job["category_id"]
+                        term, stop["plz"], radius, job["category_id"], mode
                     )
                     for item in listings:
                         key = item.get("ad_id") or item.get("url") or item.get("title")
