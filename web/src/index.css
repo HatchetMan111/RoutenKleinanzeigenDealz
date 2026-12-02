@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-ink-950 text-zinc-100 antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  html:not(.dark) body {
+    @apply bg-zinc-50 text-zinc-900;
+  }
+  /* Leaflet-Karte an das Theme anpassen */
+  .leaflet-container {
+    @apply bg-ink-900;
+    font-family: inherit;
+  }
+  html:not(.dark) .leaflet-container {
+    @apply bg-zinc-200;
+  }
+  .leaflet-tile-pane {
+    filter: brightness(0.82) contrast(1.05) saturate(0.9);
+  }
+  html:not(.dark) .leaflet-tile-pane {
+    filter: none;
+  }
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    @apply bg-ink-850 text-zinc-100;
+  }
+  html:not(.dark) .leaflet-popup-content-wrapper,
+  html:not(.dark) .leaflet-popup-tip {
+    @apply bg-white text-zinc-900;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/10 bg-ink-900/80 shadow-soft backdrop-blur;
+  }
+  html:not(.dark) .card {
+    @apply border-zinc-200 bg-white;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-lime-400 text-ink-950 hover:bg-lime-500;
+  }
+  .btn-ghost {
+    @apply btn border border-white/15 text-zinc-200 hover:bg-white/5;
+  }
+  html:not(.dark) .btn-ghost {
+    @apply border-zinc-300 text-zinc-700 hover:bg-zinc-100;
+  }
+  .field {
+    @apply w-full rounded-xl border border-white/15 bg-ink-950/60 px-3 py-2 text-sm text-zinc-100
+      placeholder:text-zinc-500 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30;
+  }
+  html:not(.dark) .field {
+    @apply border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-400;
+  }
+  html:not(.dark) .label {
+    @apply text-zinc-500;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium;
+  }
+}
+
+/* Scrollbar dezent */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+html:not(.dark) ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+}

@@ -1,0 +1,30 @@
+[Unit]
+Description=RoutenDealz – Schnäppchen entlang der Route (Web-API + UI + Wächter)
+Documentation=https://github.com/HatchetMan111/RoutenDealz
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=routendealz
+Group=routendealz
+WorkingDirectory=/opt/routendealz
+EnvironmentFile=/opt/routendealz/.env
+ExecStart=/opt/routendealz/venv/bin/python -m routendealz
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+# Härtung: die App liest nur ihre eigene DB und schreibt in data/.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/routendealz/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
