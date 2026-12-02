@@ -327,21 +327,24 @@ do_install() {
   trap 'rm -rf "${STAGE_DIR:-}"' EXIT
 
   local ok=0
+  # Zeitstempel gegen CDN-Caches: Ohne ihn lieferte raw.githubusercontent eine
+  # alte Fassung des Inner-Skripts aus, der Service lief mit altem Code weiter.
+  local stamp; stamp="$(date +%s)"
   for base in "https://raw.githubusercontent.com/HatchetMan111/RoutenKleinanzeigenDealz/main" \
               "https://cdn.jsdelivr.net/gh/HatchetMan111/RoutenKleinanzeigenDealz@main"; do
-    if wget -qLO "$stage/inner.sh" "$base/install/routendealz-inner.sh" 2>/dev/null; then
+    if wget -qLO "$stage/inner.sh" "$base/install/routendealz-inner.sh?ts=$stamp" 2>/dev/null; then
       ok=1; break
     fi
   done
   [ "$ok" -eq 1 ] || die "Konnte routendealz-inner.sh nicht von GitHub laden"
-  grep -q "ROUTENDEALZ-INNER-VERSION" "$stage/inner.sh" \
-    || die "Inner-Skript ohne Versions-Marker – CDN-Lag? Bitte erneut versuchen."
+  grep -q "ROUTENDEALZ-INNER-VERSION 3" "$stage/inner.sh" \
+    || die "Inner-Skript ist älter als Version 3 – CDN-Lag? Bitte erneut versuchen."
 
   local tarball="$stage/src.tar.gz"
   ok=0
   for base in "https://codeload.github.com/HatchetMan111/RoutenKleinanzeigenDealz/tar.gz/refs/heads/main" \
               "https://github.com/HatchetMan111/RoutenKleinanzeigenDealz/archive/refs/heads/main.tar.gz"; do
-    if wget -qO "$tarball" "$base" 2>/dev/null; then ok=1; break; fi
+    if wget -qO "$tarball" "$base?ts=$stamp" 2>/dev/null; then ok=1; break; fi
   done
   [ "$ok" -eq 1 ] || die "Konnte Quellcode nicht von GitHub laden"
 
