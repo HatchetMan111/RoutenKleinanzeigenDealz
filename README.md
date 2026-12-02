@@ -66,6 +66,9 @@ Kleinanzeigen Treffer aus ganz Deutschland.
 ## Features
 
 - **Streckensuche** mit Umweg in Minuten, Ampel (≤ 5 / ≤ 15 / ≤ 30 Min.)
+- **Genauer Umweg** über die exakte Position jeder Anzeige (Detailseite), nicht nur PLZ
+- **Filter**: Preisspanne, nur verschenken, nur VB, Versand, mit Bild
+- **Sortierung** nach Umweg, Streckenreihenfolge (km), Preis oder Distanz
 - **Karte** mit Grundroute und einem Marker je Treffer (Leaflet, OSM)
 - **Detailansicht** mit Beschreibung und Zustand (beim Öffnen nachgeladen)
 - **Gespeicherte Suchen** mit Hintergrund-Wächter: neue Treffer landen als

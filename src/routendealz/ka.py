@@ -58,13 +58,31 @@ class KaScraper:
     async def close(self) -> None:
         await self._client.aclose()
 
-    async def _get(self, url: str, params: dict[str, Any]) -> str:
+    async def _get(self, url: str, params: dict[str, Any], fresh: bool = False) -> str:
         async with self._lock:
             wait = max(self.cfg.ka_min_interval, self._backoff) - (time.time() - self._last)
             if wait > 0:
                 await asyncio.sleep(wait)
             self._last = time.time()
-        res = await self._client.get(url, params=params)
+        # Detailseiten: frischer Client ohne Cookies. Mit Cookies aus der
+        # Trefferliste liefert Kleinanzeigen eine "development preview"-Fassung
+        # ohne og-Koordinaten (und mit ~2 MB statt ~220 KB).
+        client = self._client
+        if fresh:
+            client = httpx.AsyncClient(
+                timeout=self.cfg.ka_timeout,
+                follow_redirects=True,
+                headers={
+                    "User-Agent": self.cfg.ka_user_agent,
+                    "Accept-Language": "de-DE,de;q=0.9",
+                    "Accept": "text/html,application/xhtml+xml",
+                },
+            )
+        try:
+            res = await client.get(url, params=params)
+        finally:
+            if fresh:
+                await client.aclose()
         if res.status_code in (301, 302):
             res = await self._client.get(str(res.url), params=params)
         if res.status_code in (403, 429, 503):
@@ -233,8 +251,11 @@ class KaScraper:
         }
 
     async def detail(self, url: str) -> dict:
-        """Detailseite: Beschreibung, Zustand, PLZ (für die Detailansicht)."""
-        html = await self._get(url, {})
+        """Detailseite: Beschreibung, Zustand, PLZ und exakte Koordinaten."""
+        html = await self._get(url, {}, fresh=True)
+        return self.parse_detail(html)
+
+    def parse_detail(self, html: str) -> dict:
         soup = BeautifulSoup(html, "html.parser")
 
         desc_html, desc_text = "", ""
@@ -261,11 +282,28 @@ class KaScraper:
         m = re.search(r"\b(\d{5})\s+[A-ZÄÖÜ]", soup.get_text(" "))
         if m:
             item_plz = m.group(1)
+
+        # Die Detailseite nennt die genaue Position (og-Meta) – deutlich genauer
+        # als die PLZ-Centroid-Koordinate für den Umweg.
+        def meta(prop: str) -> str:
+            el = soup.select_one(f"meta[property='{prop}']")
+            return (el.get("content") or "").strip() if el else ""
+
+        lat = lon = None
+        try:
+            lat = float(meta("og:latitude")) or None
+            lon = float(meta("og:longitude")) or None
+        except ValueError:
+            lat = lon = None
+
         return {
             "descriptionHtml": desc_html,
             "descriptionText": desc_text,
             "condition": condition,
             "plz": item_plz,
+            "locality": meta("og:locality"),
+            "lat": lat,
+            "lon": lon,
         }
 
 

@@ -90,3 +90,21 @@ def test_csv_kategorie_im_pfad():
     s = scraper()
     assert s._search_url("sofa", "09116", 10, 1, None).endswith("/s-suchbegriff/k0l0")
     assert s._search_url("sofa", "09116", 10, 1, "161").endswith("/s-suchbegriff/k0c161l0")
+
+DETAIL = """
+<html><head>
+<meta property="og:latitude" content="50.83348728720957"/>
+<meta property="og:longitude" content="12.878272415273413"/>
+<meta property="og:locality" content="Chemnitz - Altendorf"/>
+</head><body>
+<div id="view-ad-description"><p>Ein Sofa, gut erhalten.</p></div>
+<div>Zustand: Sehr gut</div>
+</body></html>
+"""
+
+
+def test_detail_koordinaten():
+    data = scraper().parse_detail(DETAIL)
+    assert data["lat"] == 50.83348728720957
+    assert data["lon"] == 12.878272415273413
+    assert data["locality"] == "Chemnitz - Altendorf"

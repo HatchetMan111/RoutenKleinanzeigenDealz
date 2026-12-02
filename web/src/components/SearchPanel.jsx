@@ -228,6 +228,20 @@ export default function SearchPanel({
         </div>
       </div>
 
+      <label className="flex items-start gap-2.5 rounded-xl border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
+        <input
+          type="checkbox"
+          checked={form.exactDetour !== false}
+          onChange={(e) => set('exactDetour')(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+        />
+        <span className="text-[11px] leading-snug" style={{ color: 'var(--muted)' }}>
+          <span className="font-medium" style={{ color: 'var(--text)' }}>Genauen Umweg rechnen</span>
+          <br />
+          Holt die exakte Position jeder Anzeige – dauert etwas länger, ist aber genauer als die PLZ.
+        </span>
+      </label>
+
       <div className="flex gap-2 pt-0.5">
         <button className="btn btn-primary flex-1" disabled={!canSubmit || busy}>
           {busy ? (

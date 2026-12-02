@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     base_duration_s REAL,
     base_distance_m REAL,
     base_geometry   TEXT,
+    exact_detour    INTEGER,
     error           TEXT,
     created_at      REAL NOT NULL,
     finished_at     REAL
@@ -70,6 +71,9 @@ CREATE TABLE IF NOT EXISTS results (
     lon         REAL,
     description TEXT,
     condition   TEXT,
+    shipping    INTEGER,
+    detour_source TEXT,
+    route_km    REAL,
     created_at  REAL NOT NULL,
     UNIQUE(job_id, ad_id)
 );
@@ -134,6 +138,24 @@ class Database:
         self.path = path
         with self.connect() as con:
             con.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Fehlende Spalten nachziehen (ältere Container weiterverwenden)."""
+        wanted = {
+            "jobs": {"exact_detour": "INTEGER"},
+            "results": {
+                "shipping": "INTEGER",
+                "detour_source": "TEXT",
+                "route_km": "REAL",
+            },
+        }
+        with self.connect() as con:
+            for table, cols in wanted.items():
+                have = {row["name"] for row in con.execute(f"PRAGMA table_info({table})")}
+                for col, typ in cols.items():
+                    if col not in have:
+                        con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -214,6 +236,7 @@ class Database:
             "base_duration_s": None,
             "base_distance_m": None,
             "base_geometry": None,
+            "exact_detour": 0,
             "error": None,
             "finished_at": None,
         }
@@ -273,6 +296,9 @@ class Database:
                 r.get("lon"),
                 r.get("description"),
                 r.get("condition"),
+                1 if r.get("shipping") else 0,
+                r.get("detour_source") or "plz",
+                r.get("route_km"),
                 time.time(),
             )
             for r in rows
@@ -284,8 +310,8 @@ class Database:
             con.executemany(
                 "INSERT OR IGNORE INTO results(job_id,ad_id,title,url,price,"
                 "price_type,image_url,plz,city,distance_km,detour_min,lat,lon,"
-                "description,condition,created_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "description,condition,shipping,detour_source,route_km,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 payload,
             )
             return con.total_changes - before

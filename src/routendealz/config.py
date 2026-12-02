@@ -67,6 +67,8 @@ class Config:
     )
     # Treffer pro Seite, die als "voll" gelten (Kleinanzeigen liefert ~26).
     ka_page_full: int = field(default_factory=lambda: _int("ROUTENDEALZ_KA_PAGE_FULL", 20))
+    # Obergrenze für den genauen Umweg (Detailseite je Treffer, ~1,3 s Abstand)
+    exact_max: int = field(default_factory=lambda: _int("ROUTENDEALZ_EXACT_MAX", 120))
 
     # ── Geocoding ───────────────────────────────────────────────────────────
     nominatim_url: str = field(

@@ -17,6 +17,7 @@ const initialForm = {
   radiusKm: 10,
   maxDetourMin: 20,
   categoryId: '',
+  exactDetour: true,
 }
 
 // Einmalig prüfen, ob wir auf einem schmalen Gerät sind (für das einklappbare
@@ -93,6 +94,7 @@ export default function App() {
         radiusKm: Number(values.radiusKm) || 10,
         categoryId: values.categoryId || null,
         maxDetourMin: values.maxDetourMin ? Number(values.maxDetourMin) : null,
+        exactDetour: values.exactDetour !== false,
       }
       try {
         const { jobId: id } = await api.createJob(payload)
@@ -116,6 +118,7 @@ export default function App() {
           name: values.name || `${values.query} · ${values.start} → ${values.goal}`,
           radiusKm: Number(values.radiusKm) || 10,
           maxDetourMin: values.maxDetourMin ? Number(values.maxDetourMin) : null,
+          exactDetour: values.exactDetour !== false,
         })
         refreshSide()
         notify('Suche gespeichert – der Wächter meldet neue Treffer.')

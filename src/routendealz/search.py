@@ -85,6 +85,19 @@ class Engine:
             )
         return stops
 
+    # ── Detail (Beschreibung + exakte Koordinaten) ──────────────────────────
+    async def fetch_detail(self, url: str) -> dict:
+        key = f"detail:{url}"
+        cached = self.db.cache_get(key, 7 * 24 * 60)
+        if cached is not None:
+            return cached
+        data = await self.ka.detail(url)
+        # Treffer ohne Koordinaten nicht für Tage festschreiben – das war meist
+        # eine gedrosselte/leere Antwort und soll sich beim nächsten Lauf lösen.
+        if data.get("lat") is not None:
+            self.db.cache_put(key, data)
+        return data
+
     # ── Ein PLZ-Segment ─────────────────────────────────────────────────────
     async def fetch_plz(
         self, query: str, plz: str, radius: int, category: str | None
@@ -154,8 +167,32 @@ class Engine:
                                 "lat": plz_coords[0],
                                 "lon": plz_coords[1],
                                 "distance_km": item.get("distance_km") or dist,
+                                "route_km": stop["km"],
+                                "detour_source": "plz",
                             }
                         )
+                    # Genauer Umweg: Detailseite liefert die exakte Position.
+                    if job.get("exact_detour"):
+                        for row in rows[: self.cfg.exact_max]:
+                            try:
+                                detail = await self.fetch_detail(row["url"])
+                            except Exception as exc:  # noqa: BLE001
+                                log.debug("Detail für %s fehlgeschlagen: %s", row["url"], exc)
+                                continue
+                            if detail.get("lat") is None or detail.get("lon") is None:
+                                continue
+                            try:
+                                ex_detour, _ = await self.router.detour_minutes(
+                                    start, goal, (detail["lat"], detail["lon"])
+                                )
+                            except RoutingError:
+                                continue
+                            row.update(
+                                detour_min=ex_detour,
+                                lat=detail["lat"],
+                                lon=detail["lon"],
+                                detour_source="exact",
+                            )
                 self.db.add_results(job_id, rows)
                 self.db.update_job(
                     job_id,

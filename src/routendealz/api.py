@@ -52,6 +52,7 @@ class JobIn(GeoIn):
     maxDetourMin: float | None = Field(default=None, ge=0, le=600)
     radiusKm: int = Field(default=10, ge=1, le=200)
     categoryId: str | None = None
+    exactDetour: bool = True
 
 
 class SearchIn(JobIn):
@@ -120,6 +121,7 @@ def job_payload(job: dict, max_detour: float | None = None) -> dict:
         "baseDistanceKm": round(job["base_distance_m"] / 1000, 1) if job["base_distance_m"] else None,
         "maxDetourMin": job["max_detour_min"],
         "radiusKm": job["radius_km"],
+        "exactDetour": bool(job.get("exact_detour")),
         "createdAt": job["created_at"],
         "count": len(results),
         "results": results,
@@ -243,6 +245,7 @@ async def create_job(payload: JobIn, request: Request) -> dict:
         category_id=payload.categoryId,
         max_detour_min=payload.maxDetourMin,
         radius_km=payload.radiusKm,
+        exact_detour=1 if payload.exactDetour else 0,
     )
     return {"jobId": job_id}
 
