@@ -73,6 +73,7 @@ class NotifyWorker:
             goal_lat=search["goal_lat"],
             goal_lon=search["goal_lon"],
             query=search["query"],
+            queries=search.get("queries"),
             category_id=search.get("category_id"),
             max_detour_min=search.get("max_detour_min"),
             radius_km=search.get("radius_km") or self.cfg.ka_radius_km,

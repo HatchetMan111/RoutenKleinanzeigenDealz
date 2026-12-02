@@ -48,7 +48,8 @@ class GeoIn(BaseModel):
 
 
 class JobIn(GeoIn):
-    query: str = Field(min_length=2, max_length=120)
+    query: str = Field(default="", max_length=400)
+    queries: list[str] | None = None
     maxDetourMin: float | None = Field(default=None, ge=0, le=600)
     radiusKm: int = Field(default=10, ge=1, le=200)
     categoryId: str | None = None
@@ -94,6 +95,21 @@ def user_or_none(request: Request) -> str | None:
     return user["id"] if user else None
 
 
+def parse_terms(query: str, queries: list[str] | None) -> list[str]:
+    """Suchbegriffe aus Liste oder Komma/Zeilen-Text, dedupliziert, max. 8."""
+    raw = queries if queries else str(query or "").replace("\n", ",").split(",")
+    out: list[str] = []
+    for term in raw:
+        term = str(term).strip()
+        if len(term) < 2:
+            continue
+        if term.lower() not in {t.lower() for t in out}:
+            out.append(term)
+        if len(out) >= 8:
+            break
+    return out
+
+
 def job_payload(job: dict, max_detour: float | None = None) -> dict:
     results = DB.get_results(job["id"], max_detour)
     geometry = []
@@ -110,6 +126,7 @@ def job_payload(job: dict, max_detour: float | None = None) -> dict:
         "plzDone": job["plz_done"],
         "error": job["error"],
         "query": job["query"],
+        "queries": json.loads(job["queries"]) if job.get("queries") else [job["query"]],
         "start": job["start_label"],
         "goal": job["goal_label"],
         "startLat": job["start_lat"],
@@ -124,7 +141,10 @@ def job_payload(job: dict, max_detour: float | None = None) -> dict:
         "exactDetour": bool(job.get("exact_detour")),
         "createdAt": job["created_at"],
         "count": len(results),
-        "results": results,
+        "results": [
+            {**r, "matched_terms": json.loads(r.get("matched_terms") or "[]")}
+            for r in results
+        ],
     }
 
 
@@ -233,6 +253,9 @@ async def autocomplete(q: str = Query(min_length=2, max_length=120)) -> list[dic
 @app.post("/api/jobs")
 async def create_job(payload: JobIn, request: Request) -> dict:
     a, b = await geocode_pair(payload.start, payload.goal)
+    terms = parse_terms(payload.query, payload.queries)
+    if not terms:
+        raise HTTPException(status_code=400, detail="Mindestens einen Suchbegriff angeben")
     job_id = ENGINE.start_job(
         user_id=user_or_none(request),
         start_label=a["label"],
@@ -241,13 +264,14 @@ async def create_job(payload: JobIn, request: Request) -> dict:
         goal_label=b["label"],
         goal_lat=b["lat"],
         goal_lon=b["lon"],
-        query=payload.query,
+        query=terms[0],
+        queries=json.dumps(terms, ensure_ascii=False),
         category_id=payload.categoryId,
         max_detour_min=payload.maxDetourMin,
         radius_km=payload.radiusKm,
         exact_detour=1 if payload.exactDetour else 0,
     )
-    return {"jobId": job_id}
+    return {"jobId": job_id, "queries": terms}
 
 
 @app.get("/api/jobs")
@@ -260,6 +284,7 @@ async def jobs(request: Request) -> list[dict]:
                 "id": job["id"],
                 "status": job["status"],
                 "query": job["query"],
+        "queries": json.loads(job["queries"]) if job.get("queries") else [job["query"]],
                 "start": job["start_label"],
                 "goal": job["goal_label"],
                 "createdAt": job["created_at"],
@@ -312,22 +337,26 @@ async def searches(request: Request) -> list[dict]:
 @app.post("/api/searches")
 async def create_search(payload: SearchIn, request: Request) -> dict:
     a, b = await geocode_pair(payload.start, payload.goal)
+    terms = parse_terms(payload.query, payload.queries)
+    if not terms:
+        raise HTTPException(status_code=400, detail="Mindestens einen Suchbegriff angeben")
     search_id = DB.create_search(
         user_id=user_or_none(request),
-        name=payload.name or payload.query,
+        name=payload.name or ", ".join(terms),
         start_label=a["label"],
         start_lat=a["lat"],
         start_lon=a["lon"],
         goal_label=b["label"],
         goal_lat=b["lat"],
         goal_lon=b["lon"],
-        query=payload.query,
+        query=terms[0],
+        queries=json.dumps(terms, ensure_ascii=False),
         category_id=payload.categoryId,
         max_detour_min=payload.maxDetourMin,
         radius_km=payload.radiusKm,
         interval_min=payload.intervalMin,
     )
-    return {"searchId": search_id}
+    return {"searchId": search_id, "queries": terms}
 
 
 @app.post("/api/searches/{search_id}/run")

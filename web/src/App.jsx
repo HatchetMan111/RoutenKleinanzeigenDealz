@@ -13,7 +13,7 @@ import Toast from './components/Toast.jsx'
 const initialForm = {
   start: '',
   goal: '',
-  query: '',
+  queries: [],
   radiusKm: 10,
   maxDetourMin: 20,
   categoryId: '',
@@ -90,7 +90,7 @@ export default function App() {
       const payload = {
         start: values.start,
         goal: values.goal,
-        query: values.query,
+        queries: values.queries,
         radiusKm: Number(values.radiusKm) || 10,
         categoryId: values.categoryId || null,
         maxDetourMin: values.maxDetourMin ? Number(values.maxDetourMin) : null,
@@ -115,7 +115,7 @@ export default function App() {
       try {
         await api.createSearch({
           ...values,
-          name: values.name || `${values.query} · ${values.start} → ${values.goal}`,
+          name: values.name || `${values.queries.join(', ')} · ${values.start} → ${values.goal}`,
           radiusKm: Number(values.radiusKm) || 10,
           maxDetourMin: values.maxDetourMin ? Number(values.maxDetourMin) : null,
           exactDetour: values.exactDetour !== false,

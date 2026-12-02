@@ -230,6 +230,15 @@ export default function ResultsList({
               </div>
               <div className="flex flex-1 flex-col p-3">
                 <div className="line-clamp-2 text-[13px] font-medium leading-snug">{r.title}</div>
+                {(r.matched_terms || []).length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {r.matched_terms.map((term) => (
+                      <span key={term} className="chip px-1.5 py-0.5 text-[10px]">
+                        {term}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-auto truncate pt-1.5 text-[11px]" style={{ color: 'var(--faint)' }}>
                   {r.plz} {r.city}
                 </div>

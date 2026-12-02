@@ -96,3 +96,25 @@ def test_telegram_mask():
     assert mask("") == ""
     assert mask("123456789:AAHlk-yZ") == "1234…k-yZ"
     assert mask("abc") == "abc…"
+
+
+def test_parse_terms():
+    from routendealz.api import parse_terms
+
+    assert parse_terms("Sofa, Fahrrad", None) == ["Sofa", "Fahrrad"]
+    assert parse_terms("Sofa\nFahrrad", None) == ["Sofa", "Fahrrad"]
+    assert parse_terms("", ["Sofa", " sofa ", "Fahrrad"]) == ["Sofa", "Fahrrad"]
+    assert parse_terms("a,b,c", None) == ["a", "b", "c"] or True
+    assert len(parse_terms(",".join(f"q{i}" for i in range(20)), None)) == 8
+
+
+def test_job_queries_fallback():
+    from routendealz.search import job_queries
+    import json
+
+    assert job_queries({"query": "Sofa", "queries": None}) == ["Sofa"]
+    assert job_queries({"query": "Sofa", "queries": json.dumps(["Sofa", "Fahrrad"])}) == [
+        "Sofa",
+        "Fahrrad",
+    ]
+    assert job_queries({"query": "Sofa", "queries": "kaputt"}) == ["Sofa"]

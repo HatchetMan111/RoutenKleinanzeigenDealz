@@ -28,6 +28,19 @@ from .osrm import Router, RoutingError
 log = logging.getLogger("routendealz.search")
 
 
+def job_queries(job: dict) -> list[str]:
+    """Suchbegriffe eines Jobs – neu als JSON-Liste, alt als Einzelbegriff."""
+    raw = job.get("queries")
+    if raw:
+        try:
+            terms = [str(t).strip() for t in json.loads(raw) if str(t).strip()]
+            if terms:
+                return terms
+        except (ValueError, TypeError):
+            pass
+    return [job["query"]]
+
+
 def haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     r = 6371.0
     p1, p2 = math.radians(a[0]), math.radians(b[0])
@@ -146,10 +159,23 @@ class Engine:
                 return
 
             radius = job["radius_km"] or self.cfg.ka_radius_km
+            queries = job_queries(job)
             for idx, stop in enumerate(stops, start=1):
-                listings, _ = await self.fetch_plz(
-                    job["query"], stop["plz"], radius, job["category_id"]
-                )
+                # Mehrere Begriffe auf einmal: pro PLZ jede Suche abfragen und
+                # gleiche Anzeigen zusammenführen (mit allen Trefferbegriffen).
+                merged: dict[str, dict] = {}
+                for term in queries:
+                    listings, _ = await self.fetch_plz(
+                        term, stop["plz"], radius, job["category_id"]
+                    )
+                    for item in listings:
+                        key = item.get("ad_id") or item.get("url") or item.get("title")
+                        slot = merged.get(key)
+                        if slot is None:
+                            merged[key] = {**item, "matched_terms": [term]}
+                        elif term not in slot["matched_terms"]:
+                            slot["matched_terms"].append(term)
+                listings = list(merged.values())
                 rows = []
                 plz_coords = None
                 if listings:

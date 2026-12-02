@@ -49,6 +49,9 @@ der API, Oberfläche und den Wächter für gespeicherte Suchen zusammen startet.
 4. **Umweg** – Nur für PLZ mit Treffern wird die Route Start → PLZ → Ziel gerechnet.
    Der Unterschied zur Grundroute ist der Umweg in Minuten – keine Luftlinie.
 5. **Filter** – Alles über dem eingestellten Umweg (z. B. 20 Min.) wird ausgeblendet.
+6. **Mehrfachsuche** – Für jeden Begriff wird pro PLZ eine Trefferliste geholt und
+   zusammengeführt; gleiche Anzeigen tragen dann alle passenden Begriffe. Zwei Begriffe
+   verdoppeln die Abfragen, daher bleibt die Drosselung bei 1,3 s pro Abruf.
 
 ### Wie routedealz.de das technisch macht
 
@@ -67,6 +70,8 @@ Kleinanzeigen Treffer aus ganz Deutschland.
 
 - **Streckensuche** mit Umweg in Minuten, Ampel (≤ 5 / ≤ 15 / ≤ 30 Min.)
 - **Genauer Umweg** über die exakte Position jeder Anzeige (Detailseite), nicht nur PLZ
+- **Mehrere Suchbegriffe** gleichzeitig (bis zu 8, auch aus verschiedenen Kategorien):
+  pro PLZ eine Abfrage je Begriff, gleiche Anzeigen werden zusammengeführt
 - **Filter**: Preisspanne, nur verschenken, nur VB, Versand, mit Bild
 - **Sortierung** nach Umweg, Streckenreihenfolge (km), Preis oder Distanz
 - **Karte** mit Grundroute und einem Marker je Treffer (Leaflet, OSM)
@@ -123,7 +128,7 @@ Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 | `GET` | `/api/health` | Status, Version, Nutzerzahl |
 | `GET` | `/api/config` | wirksame Konfiguration |
 | `GET` | `/api/autocomplete?q=` | Ortsvorschläge |
-| `POST` | `/api/jobs` | Suche starten `{start, goal, query, radiusKm, maxDetourMin}` |
+| `POST` | `/api/jobs` | Suche starten `{start, goal, queries:[...], radiusKm, maxDetourMin, exactDetour}` |
 | `GET` | `/api/jobs/<id>` | Job-Status, Fortschritt, Treffer |
 | `GET` | `/api/jobs` | letzte Jobs |
 | `GET` | `/api/detail?url=` | Beschreibung/Zustand einer Anzeige |

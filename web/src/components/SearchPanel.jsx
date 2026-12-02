@@ -82,6 +82,72 @@ function LocationField({ label, value, onChange, placeholder, marker }) {
   )
 }
 
+// Suchbegriffe als Chips: Enter oder Komma fügt hinzu, Backspace am leeren
+// Feld entfernt den letzten, das × am Chip löscht einzeln.
+function QueryInput({ values, onChange }) {
+  const [draft, setDraft] = useState('')
+  const add = (raw) => {
+    const parts = String(raw)
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => x.length > 1)
+    if (parts.length === 0) return
+    const next = [...values]
+    for (const p of parts) {
+      if (!next.some((v) => v.toLowerCase() === p.toLowerCase())) next.push(p)
+    }
+    onChange(next.slice(0, 8))
+    setDraft('')
+  }
+  return (
+    <div>
+      <label className="label">Suchbegriffe</label>
+      <div
+        className="flex min-h-[2.75rem] flex-wrap items-center gap-1.5 rounded-[0.85rem] border px-2 py-1.5"
+        style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}
+      >
+        {values.map((q) => (
+          <span key={q} className="chip chip-accent">
+            {q}
+            <button
+              type="button"
+              className="ml-0.5 rounded-full px-1 leading-none"
+              onClick={() => onChange(values.filter((v) => v !== q))}
+              aria-label={`${q} entfernen`}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <input
+          className="min-w-[7rem] flex-1 bg-transparent px-1 text-sm outline-none"
+          style={{ color: 'var(--text)' }}
+          value={draft}
+          placeholder={values.length ? 'weitere …' : 'Sofa, Fahrrad, Waschmaschine …'}
+          onChange={(e) => {
+            const val = e.target.value
+            if (val.includes(',')) add(val)
+            else setDraft(val)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && draft.trim()) {
+              e.preventDefault()
+              add(draft)
+            }
+            if (e.key === 'Backspace' && !draft && values.length) {
+              onChange(values.slice(0, -1))
+            }
+          }}
+          onBlur={() => draft.trim() && add(draft)}
+        />
+      </div>
+      <p className="mt-1 text-[11px]" style={{ color: 'var(--faint)' }}>
+        Enter oder Komma fügt hinzu – bis zu 8 Begriffe, auch aus verschiedenen Kategorien.
+      </p>
+    </div>
+  )
+}
+
 function Summary({ form, job, onExpand, busy }) {
   return (
     <div className="card flex items-center gap-3 p-3">
@@ -96,7 +162,7 @@ function Summary({ form, job, onExpand, busy }) {
         <div className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--faint)' }}>
           {busy
             ? `PLZ ${job?.plzDone ?? 0}/${job?.plzTotal || '–'} · ${Math.round(job?.progress ?? 0)} %`
-            : `${form.query || 'Suchbegriff'}${form.maxDetourMin ? ` · max. ${form.maxDetourMin} Min. Umweg` : ''}`}
+            : `${form.queries.join(', ') || 'Suchbegriff'}${form.maxDetourMin ? ` · max. ${form.maxDetourMin} Min. Umweg` : ''}`}
         </div>
       </div>
       <button className="btn btn-ghost shrink-0 px-3 text-xs" onClick={onExpand}>
@@ -120,7 +186,7 @@ export default function SearchPanel({
   const set = (key) => (value) => setForm({ ...form, [key]: value })
   const [saving, setSaving] = useState(false)
   const canSubmit =
-    form.start.trim().length > 1 && form.goal.trim().length > 1 && form.query.trim().length > 1
+    form.start.trim().length > 1 && form.goal.trim().length > 1 && (form.queries?.length || 0) > 0
 
   if (condensed) {
     return <Summary form={form} job={job} onExpand={onExpand} busy={busy} />
@@ -165,15 +231,7 @@ export default function SearchPanel({
         />
       </div>
 
-      <div>
-        <label className="label">Suchbegriff</label>
-        <input
-          className="field"
-          value={form.query}
-          onChange={(e) => set('query')(e.target.value)}
-          placeholder="Sofa, Fahrrad, Waschmaschine …"
-        />
-      </div>
+      <QueryInput values={form.queries || []} onChange={set('queries')} />
 
       <div className="grid grid-cols-2 gap-2.5">
         <div>
@@ -242,6 +300,18 @@ export default function SearchPanel({
         </span>
       </label>
 
+      {busy && (job?.plzTotal || 0) > 0 && (
+        <div className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
+          <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--muted)' }}>
+            <span>PLZ {job.plzDone}/{job.plzTotal}</span>
+            <span>{Math.round(job.progress ?? 0)} %</span>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--border)' }}>
+            <div className="h-full rounded-full transition-all" style={{ width: `${job.progress ?? 0}%`, background: 'var(--accent)' }} />
+          </div>
+        </div>
+      )}
+
       <div className="flex gap-2 pt-0.5">
         <button className="btn btn-primary flex-1" disabled={!canSubmit || busy}>
           {busy ? (
@@ -274,7 +344,8 @@ export default function SearchPanel({
         </button>
       </div>
       <p className="text-[11px] leading-relaxed" style={{ color: 'var(--faint)' }}>
-        Gespeicherte Suchen laufen im Hintergrund weiter und melden neue Treffer – auch ohne Konto.
+        Mehrere Begriffe kosten pro PLZ eine Abfrage mehr. Gespeicherte Suchen laufen im
+        Hintergrund weiter und melden neue Treffer – auch ohne Konto.
       </p>
     </form>
   )

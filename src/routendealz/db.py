@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     goal_lat        REAL NOT NULL,
     goal_lon        REAL NOT NULL,
     query           TEXT NOT NULL,
+    queries         TEXT,
     category_id     TEXT,
     max_detour_min  REAL,
     radius_km       INTEGER NOT NULL DEFAULT 10,
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS results (
     lon         REAL,
     description TEXT,
     condition   TEXT,
+    matched_terms TEXT,
     shipping    INTEGER,
     detour_source TEXT,
     route_km    REAL,
@@ -97,6 +99,7 @@ CREATE TABLE IF NOT EXISTS searches (
     goal_lat        REAL NOT NULL,
     goal_lon        REAL NOT NULL,
     query           TEXT NOT NULL,
+    queries         TEXT,
     category_id     TEXT,
     max_detour_min  REAL,
     radius_km       INTEGER NOT NULL DEFAULT 10,
@@ -143,11 +146,13 @@ class Database:
     def _migrate(self) -> None:
         """Fehlende Spalten nachziehen (ältere Container weiterverwenden)."""
         wanted = {
-            "jobs": {"exact_detour": "INTEGER"},
+            "jobs": {"exact_detour": "INTEGER", "queries": "TEXT"},
+            "searches": {"queries": "TEXT"},
             "results": {
                 "shipping": "INTEGER",
                 "detour_source": "TEXT",
                 "route_km": "REAL",
+                "matched_terms": "TEXT",
             },
         }
         with self.connect() as con:
@@ -226,6 +231,7 @@ class Database:
         job_id = kw.pop("id", None) or new_id("job")
         fields = {
             "user_id": None,
+            "queries": None,
             "category_id": None,
             "max_detour_min": None,
             "radius_km": 10,
@@ -296,6 +302,7 @@ class Database:
                 r.get("lon"),
                 r.get("description"),
                 r.get("condition"),
+                json.dumps(r.get("matched_terms") or []),
                 1 if r.get("shipping") else 0,
                 r.get("detour_source") or "plz",
                 r.get("route_km"),
@@ -310,8 +317,8 @@ class Database:
             con.executemany(
                 "INSERT OR IGNORE INTO results(job_id,ad_id,title,url,price,"
                 "price_type,image_url,plz,city,distance_km,detour_min,lat,lon,"
-                "description,condition,shipping,detour_source,route_km,created_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "description,condition,matched_terms,shipping,detour_source,route_km,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 payload,
             )
             return con.total_changes - before
@@ -337,6 +344,7 @@ class Database:
         search_id = kw.pop("id", None) or new_id("srch")
         fields = {
             "user_id": None,
+            "queries": None,
             "name": "",
             "category_id": None,
             "max_detour_min": None,
