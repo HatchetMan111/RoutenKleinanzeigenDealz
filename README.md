@@ -8,6 +8,8 @@ minus die ursprüngliche Fahrzeit. Kein Konto nötig, kein Abo, alles lokal im L
 Der Nachbau folgt dem Prinzip von [routedealz.de](https://routedealz.de) – mit dem
 Unterschied, dass hier alles auf der eigenen Hardware läuft.
 
+Repository: [HatchetMan111/RoutenKleinanzeigenDealz](https://github.com/HatchetMan111/RoutenKleinanzeigenDealz)
+
 ---
 
 ## Installation (Proxmox VE)
@@ -15,7 +17,7 @@ Unterschied, dass hier alles auf der eigenen Hardware läuft.
 Als root auf dem Proxmox-Host:
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/RoutenDealz/main/install/routendealz.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/RoutenKleinanzeigenDealz/main/install/routendealz.sh)"
 ```
 
 Optionen (direkt hinter dem schließenden Anführungszeichen):

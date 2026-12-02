@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  🚗 RoutenDealz – One-Click-Installer (Proxmox VE)
-#  https://github.com/HatchetMan111/RoutenDealz
+#  https://github.com/HatchetMan111/RoutenKleinanzeigenDealz
 #
 #  Schnäppchen entlang der eigenen Route finden: Start, Ziel und Suchbegriff
 #  eingeben – die App tastet die Postleitzahlen entlang der Strecke ab, fragt
@@ -14,7 +14,7 @@
 #  Kein Docker, keine Cloud, keine Fremd-Accounts.
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/RoutenDealz/main/install/routendealz.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/RoutenKleinanzeigenDealz/main/install/routendealz.sh)"
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen):
 #    ... " --id 260 --memory 2048 --cores 2
@@ -31,8 +31,8 @@ set -Eeuo pipefail
 # ── Defaults ────────────────────────────────────────────────────────────────
 APP_NAME="routendealz"
 CT_HOSTNAME="routendealz"
-REPO_URL="https://github.com/HatchetMan111/RoutenDealz"
-RAW_URL="https://raw.githubusercontent.com/HatchetMan111/RoutenDealz/main/install/routendealz.sh"
+REPO_URL="https://github.com/HatchetMan111/RoutenKleinanzeigenDealz"
+RAW_URL="https://raw.githubusercontent.com/HatchetMan111/RoutenKleinanzeigenDealz/main/install/routendealz.sh"
 ONE_LINER="bash -c \"\$(wget -qLO - ${RAW_URL})\""
 APP_PORT="8787"
 DEFAULT_CORES=2
@@ -327,8 +327,8 @@ do_install() {
   trap 'rm -rf "${STAGE_DIR:-}"' EXIT
 
   local ok=0
-  for base in "https://raw.githubusercontent.com/HatchetMan111/RoutenDealz/main" \
-              "https://cdn.jsdelivr.net/gh/HatchetMan111/RoutenDealz@main"; do
+  for base in "https://raw.githubusercontent.com/HatchetMan111/RoutenKleinanzeigenDealz/main" \
+              "https://cdn.jsdelivr.net/gh/HatchetMan111/RoutenKleinanzeigenDealz@main"; do
     if wget -qLO "$stage/inner.sh" "$base/install/routendealz-inner.sh" 2>/dev/null; then
       ok=1; break
     fi
@@ -339,8 +339,8 @@ do_install() {
 
   local tarball="$stage/src.tar.gz"
   ok=0
-  for base in "https://codeload.github.com/HatchetMan111/RoutenDealz/tar.gz/refs/heads/main" \
-              "https://github.com/HatchetMan111/RoutenDealz/archive/refs/heads/main.tar.gz"; do
+  for base in "https://codeload.github.com/HatchetMan111/RoutenKleinanzeigenDealz/tar.gz/refs/heads/main" \
+              "https://github.com/HatchetMan111/RoutenKleinanzeigenDealz/archive/refs/heads/main.tar.gz"; do
     if wget -qO "$tarball" "$base" 2>/dev/null; then ok=1; break; fi
   done
   [ "$ok" -eq 1 ] || die "Konnte Quellcode nicht von GitHub laden"
