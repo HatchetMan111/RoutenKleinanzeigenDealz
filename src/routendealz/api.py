@@ -28,6 +28,7 @@ from .ka import Gedrosselt
 from .notify import NotifyWorker
 from .osrm import RoutingError
 from .search import Engine
+from .telegram import TelegramError, get_updates, mask, send as telegram_send
 
 log = logging.getLogger("routendealz.api")
 
@@ -66,6 +67,13 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: str
     password: str
+
+
+class TelegramIn(BaseModel):
+    enabled: bool = True
+    chatId: str = Field(default="", max_length=40)
+    token: str | None = Field(default=None, max_length=120)
+    clearToken: bool = False
 
 
 # ── Helfer ──────────────────────────────────────────────────────────────────
@@ -140,6 +148,11 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def _startup() -> None:
+    # Env-Werte nur als Startwerte in die DB übernehmen, danach führt die Oberfläche.
+    if CFG.telegram_token and not DB.kv_get("telegram:token", None):
+        DB.kv_set("telegram:token", CFG.telegram_token)
+    if CFG.telegram_chat and not DB.kv_get("telegram:chat", None):
+        DB.kv_set("telegram:chat", CFG.telegram_chat)
     NOTIFY.start()
     log.info("RoutenDealz %s startet auf %s:%s", __version__, CFG.host, CFG.port)
 
@@ -338,6 +351,74 @@ async def notifications(request: Request) -> list[dict]:
 async def notifications_read(request: Request) -> dict:
     DB.mark_notifications_read(user_or_none(request))
     return {"ok": True}
+
+
+# ── Einstellungen ───────────────────────────────────────────────────────────
+@app.get("/api/settings")
+async def get_settings() -> dict:
+    token, chat, enabled = NOTIFY.telegram_config()
+    return {
+        "telegram": {
+            "enabled": enabled,
+            "chatId": chat,
+            "tokenSet": bool(token),
+            "tokenHint": mask(token),
+            "baseUrl": CFG.base_url,
+        },
+        "notifyIntervalMin": CFG.notify_interval_min,
+    }
+
+
+@app.post("/api/settings/telegram")
+async def save_telegram(payload: TelegramIn) -> dict:
+    token = DB.kv_get("telegram:token", "") or ""
+    if payload.clearToken:
+        token = ""
+    elif payload.token and payload.token.strip():
+        token = payload.token.strip()
+    DB.kv_set("telegram:token", token)
+    DB.kv_set("telegram:chat", (payload.chatId or "").strip())
+    DB.kv_set("telegram:enabled", bool(payload.enabled))
+    return await get_settings()
+
+
+@app.delete("/api/settings/telegram")
+async def clear_telegram() -> dict:
+    DB.kv_set("telegram:token", "")
+    DB.kv_set("telegram:chat", "")
+    DB.kv_set("telegram:enabled", False)
+    return await get_settings()
+
+
+@app.post("/api/settings/telegram/test")
+async def test_telegram() -> dict:
+    token, chat, _ = NOTIFY.telegram_config()
+    if not token or not chat:
+        raise HTTPException(status_code=400, detail="Token und Chat-ID setzen")
+    try:
+        await telegram_send(token, chat, "✓ RoutenDealz ist mit Telegram verbunden.")
+    except TelegramError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+@app.get("/api/settings/telegram/updates")
+async def telegram_updates() -> list[dict]:
+    """Hilfe zur Chat-ID: letzte Nachrichten des Bots auslesen."""
+    token = DB.kv_get("telegram:token", "") or ""
+    if not token:
+        raise HTTPException(status_code=400, detail="Zuerst den Bot-Token speichern")
+    try:
+        updates = await get_updates(token)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"getUpdates fehlgeschlagen: {exc}") from exc
+    out = []
+    for upd in updates:
+        msg = upd.get("message") or upd.get("edited_message") or {}
+        chat = msg.get("chat") or {}
+        if chat.get("id") is not None:
+            out.append({"chatId": str(chat["id"]), "name": chat.get("first_name") or chat.get("title") or ""})
+    return out
 
 
 # ── Konten ──────────────────────────────────────────────────────────────────

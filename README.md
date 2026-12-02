@@ -70,8 +70,9 @@ Kleinanzeigen Treffer aus ganz Deutschland.
 - **Detailansicht** mit Beschreibung und Zustand (beim Öffnen nachgeladen)
 - **Gespeicherte Suchen** mit Hintergrund-Wächter: neue Treffer landen als
   Benachrichtigung, optional als Webhook (ntfy, Telegram, n8n, …)
-- **Konten** optional (PBKDF2, httpOnly-Cookie) – getrennte Listen pro Nutzer;
-  ohne Konto läuft alles im Haushalt-Modus
+- **Telegram-Bot** mit eigenen Einstellungen: Token + Chat-ID im Web-UI hinterlegen,
+  „Ermitteln“ holt die Chat-ID automatisch, „Test senden“ prüft die Verbindung
+- **Keine Konten** – die App läuft bewusst im lokalen Haushalt-Modus ohne Login
 - **PWA** (manifest + Service Worker), Hell/Dunkel-Umschalter, deutsche Oberfläche
 - **JSON-API** unter `/api` (siehe unten)
 
@@ -93,6 +94,9 @@ Die Datei `/opt/routendealz/.env` wird vom systemd-Service geladen:
 | `ROUTENDEALZ_NOTIFY_INTERVAL` | `20` | Prüfintervall des Wächters in Minuten |
 | `ROUTENDEALZ_WEBHOOK` | – | Webhook-URL für neue Treffer |
 | `ROUTENDEALZ_WEBHOOK_TOKEN` | – | optionales Bearer-Token |
+| `ROUTENDEALZ_TELEGRAM_TOKEN` | – | Startwert für den Bot-Token (UI überschreibt) |
+| `ROUTENDEALZ_TELEGRAM_CHAT` | – | Startwert für die Chat-ID |
+| `ROUTENDEALZ_BASE_URL` | – | Basis-URL für Links in Meldungen (Installer setzt die IP) |
 | `ROUTENDEALZ_OSRM` | `router.project-osrm.org` | eigener OSRM-Dienst möglich |
 | `ROUTENDEALZ_NOMINATIM` | `nominatim.openstreetmap.org` | eigene Nominatim-Instanz möglich |
 | `ROUTENDEALZ_ALLOW_REGISTER` | `1` | Registrierung erlauben |
@@ -123,7 +127,19 @@ Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 | `GET/POST/DELETE` | `/api/searches` | gespeicherte Suchen |
 | `POST` | `/api/searches/<id>/run` | sofort prüfen |
 | `GET` | `/api/notifications` | Meldungen |
-| `POST` | `/api/auth/register`, `/login`, `/logout` | Konto |
+| `GET` | `/api/settings` | Telegram-Status (Token nur angedeutet) |
+| `POST` | `/api/settings/telegram` | Token/Chat-ID/aktiv speichern |
+| `POST` | `/api/settings/telegram/test` | Testnachricht senden |
+| `GET` | `/api/settings/telegram/updates` | Chat-ID aus letzten Bot-Nachrichten |
+| `POST` | `/api/auth/register`, `/login`, `/logout` | Konto (API-seitig optional, UI ohne Login) |
+
+### Telegram einrichten
+
+1. Bei [@BotFather](https://t.me/BotFather) „/newbot“ – Token kopieren.
+2. Den Bot einmal anschreiben („/start“).
+3. In der App **Einstellungen → Telegram-Bot**: Token einfügen, „Ermitteln“ (liest die
+   Chat-ID aus `getUpdates`), aktiv schalten, „Test senden“.
+4. Gespeicherte Suchen melden neue Treffer ab dann auch per Telegram.
 
 ---
 

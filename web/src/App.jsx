@@ -7,7 +7,7 @@ import ResultsList from './components/ResultsList.jsx'
 import DetailDrawer from './components/DetailDrawer.jsx'
 import SavedSearches from './components/SavedSearches.jsx'
 import NotificationsPanel from './components/NotificationsPanel.jsx'
-import AuthDialog from './components/AuthDialog.jsx'
+import SettingsPanel from './components/SettingsPanel.jsx'
 import Toast from './components/Toast.jsx'
 
 const initialForm = {
@@ -30,8 +30,6 @@ export default function App() {
   const [jobId, setJobId] = useState(() => new URLSearchParams(location.search).get('job'))
   const [job, setJob] = useState(null)
   const [maxDetour, setMaxDetour] = useState(null)
-  const [user, setUser] = useState(null)
-  const [authOpen, setAuthOpen] = useState(false)
   const [detailUrl, setDetailUrl] = useState(null)
   const [saved, setSaved] = useState([])
   const [notifications, setNotifications] = useState([])
@@ -55,7 +53,6 @@ export default function App() {
 
   useEffect(() => {
     api.config().then(setConfig).catch(() => {})
-    api.me().then((r) => setUser(r.user)).catch(() => {})
     refreshSide()
   }, [refreshSide])
 
@@ -176,13 +173,6 @@ export default function App() {
       <Header
         theme={theme}
         onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        user={user}
-        onAuth={() => setAuthOpen(true)}
-        onLogout={async () => {
-          await api.logout()
-          setUser(null)
-          notify('Abgemeldet.', 'info')
-        }}
         tab={tab}
         onTab={setTab}
         unread={notifications.filter((n) => !n.read_at).length}
@@ -190,7 +180,7 @@ export default function App() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-8 pt-3 sm:px-4 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start lg:gap-4">
         <div className="min-w-0 space-y-3">
-          {tab === 'search' ? (
+          {tab === 'search' && (
             <SearchPanel
               form={form}
               setForm={setForm}
@@ -202,9 +192,11 @@ export default function App() {
               onExpand={() => setCondensed(false)}
               job={job}
             />
-          ) : (
+          )}
+          {tab === 'saved' && (
             <SavedSearches items={saved} onRun={runSaved} onDelete={removeSaved} />
           )}
+          {tab === 'settings' && <SettingsPanel notify={notify} />}
           <div className="hidden lg:block">
             <NotificationsPanel
               items={notifications}
@@ -257,17 +249,6 @@ export default function App() {
       </footer>
 
       {detailUrl && <DetailDrawer url={detailUrl} onClose={() => setDetailUrl(null)} />}
-      {authOpen && (
-        <AuthDialog
-          onClose={() => setAuthOpen(false)}
-          onSuccess={(u) => {
-            setUser(u)
-            setAuthOpen(false)
-            refreshSide()
-            notify(`Willkommen, ${u.email}`)
-          }}
-        />
-      )}
       {toast && <Toast key={toast.id} toast={toast} onDone={() => setToast(null)} />}
     </div>
   )

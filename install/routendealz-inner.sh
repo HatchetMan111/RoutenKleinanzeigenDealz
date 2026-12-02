@@ -70,6 +70,8 @@ fi
 msg_ok "Paket routendealz importierbar"
 
 msg_info "Schreibe Konfiguration"
+APP_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+[ -n "$APP_IP" ] || APP_IP="<container-ip>"
 cat > "$APP_DIR/.env" <<EOF
 ROUTENDEALZ_HOST=0.0.0.0
 ROUTENDEALZ_PORT=$APP_PORT
@@ -80,6 +82,9 @@ ROUTENDEALZ_KA_INTERVAL=1.3
 ROUTENDEALZ_KA_RADIUS=10
 ROUTENDEALZ_SAMPLE_KM=12
 ROUTENDEALZ_NOTIFY_INTERVAL=20
+ROUTENDEALZ_BASE_URL=http://$APP_IP:$APP_PORT
+ROUTENDEALZ_TELEGRAM_TOKEN=
+ROUTENDEALZ_TELEGRAM_CHAT=
 TZ=$TZ_NAME
 EOF
 mkdir -p "$APP_DIR/data"

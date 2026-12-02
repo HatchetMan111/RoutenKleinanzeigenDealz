@@ -2,7 +2,7 @@
 // Auf schmalen Geräten rutscht die Navigation in eine zweite Zeile, damit
 // nichts über den Rand hinausragt (und die Seite nicht seitlich kippt).
 
-export default function Header({ theme, onTheme, user, onAuth, onLogout, tab, onTab, unread = 0 }) {
+export default function Header({ theme, onTheme, tab, onTab, unread = 0 }) {
   const iconBtn =
     'grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition active:translate-y-px'
   const style = { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text)' }
@@ -69,19 +69,6 @@ export default function Header({ theme, onTheme, user, onAuth, onLogout, tab, on
           >
             <span className="text-[15px] leading-none">{theme === 'dark' ? '☀' : '☾'}</span>
           </button>
-          {user ? (
-            <button
-              className="btn btn-ghost max-w-[7.5rem] truncate px-3 text-xs"
-              onClick={onLogout}
-              title={user.email}
-            >
-              {user.email.split('@')[0]}
-            </button>
-          ) : (
-            <button className="btn btn-primary px-3 text-xs" onClick={onAuth}>
-              Anmelden
-            </button>
-          )}
         </div>
 
         <nav
@@ -91,13 +78,14 @@ export default function Header({ theme, onTheme, user, onAuth, onLogout, tab, on
           {[
             ['search', 'Suche'],
             ['saved', 'Gespeichert'],
+            ['settings', 'Einstellungen'],
           ].map(([key, label]) => {
             const active = tab === key
             return (
               <button
                 key={key}
                 onClick={() => onTab(key)}
-                className="flex-1 rounded-lg px-3 py-2 text-sm font-medium transition sm:flex-none"
+                className="flex-1 rounded-lg px-2 py-2 text-[13px] font-medium transition sm:flex-none sm:px-3 sm:text-sm"
                 style={
                   active
                     ? { background: 'var(--accent)', color: 'var(--accent-ink)' }

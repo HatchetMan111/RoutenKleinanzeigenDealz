@@ -103,6 +103,18 @@ class Config:
         default_factory=lambda: os.environ.get("ROUTENDEALZ_WEBHOOK_TOKEN", "")
     )
 
+    # ── Telegram ────────────────────────────────────────────────────────────
+    # Können in der Oberfläche (Einstellungen) hinterlegt werden; die Env-Werte
+    # dienen nur als Startwerte beim ersten Boot.
+    telegram_token: str = field(
+        default_factory=lambda: os.environ.get("ROUTENDEALZ_TELEGRAM_TOKEN", "")
+    )
+    telegram_chat: str = field(
+        default_factory=lambda: os.environ.get("ROUTENDEALZ_TELEGRAM_CHAT", "")
+    )
+    # Absolute Basis-URL für Links in Benachrichtigungen (ohne trailing slash)
+    base_url: str = field(default_factory=lambda: os.environ.get("ROUTENDEALZ_BASE_URL", ""))
+
     # ── Accounts ────────────────────────────────────────────────────────────
     # Ohne Registrierung bleibt die App im "Haushalt"-Modus: alles lokal, keine
     # Logins. Wer Konten will (gespeicherte Suchen pro Nutzer), setzt auf 1.

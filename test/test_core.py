@@ -89,3 +89,10 @@ def test_api_health_und_jobs(tmp_path, monkeypatch):
         assert missing.status_code == 404
         # Detail nur für Kleinanzeigen-URLs
         assert client.get("/api/detail?url=https://example.com/x").status_code == 400
+
+def test_telegram_mask():
+    from routendealz.telegram import mask
+
+    assert mask("") == ""
+    assert mask("123456789:AAHlk-yZ") == "1234…k-yZ"
+    assert mask("abc") == "abc…"

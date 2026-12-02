@@ -18,6 +18,7 @@ import httpx
 from .config import Config
 from .db import Database
 from .search import Engine
+from .telegram import TelegramError, send as telegram_send
 
 log = logging.getLogger("routendealz.notify")
 
@@ -96,16 +97,48 @@ class NotifyWorker:
         if fresh:
             title = f"{len(fresh)} neue Treffer für „{search['name'] or search['query']}“"
             body = ", ".join(r["title"] for r in fresh[:3])
+            link = f"{self.cfg.base_url.rstrip('/')}/?job={job_id}" if self.cfg.base_url else ""
             self.db.add_notification(
                 user_id=search.get("user_id"),
                 search_id=search["id"],
                 job_id=job_id,
                 title=title,
                 body=body,
-                url=f"/?job={job_id}",
+                url=link or f"/?job={job_id}",
             )
             await self._webhook(title, body, job_id)
+            await self._telegram(search, fresh, job_id, title)
         return {"job_id": job_id, "new": len(fresh), "total": len(results)}
+
+    # ── Telegram ────────────────────────────────────────────────────────────
+    def telegram_config(self) -> tuple[str, str, bool]:
+        """(token, chat_id, aktiv) – DB-Werte vor Env-Werten."""
+        token = self.db.kv_get("telegram:token", "") or self.cfg.telegram_token
+        chat = self.db.kv_get("telegram:chat", "") or self.cfg.telegram_chat
+        enabled = self.db.kv_get("telegram:enabled", None)
+        if enabled is None:
+            enabled = bool(token and chat)
+        return token, chat, bool(enabled and token and chat)
+
+    async def _telegram(self, search: dict, fresh: list[dict], job_id: str, title: str) -> None:
+        token, chat, enabled = self.telegram_config()
+        if not enabled:
+            return
+        lines = [f"🚗 {title}", f"{search['query']} · {search['start_label']} → {search['goal_label']}", ""]
+        for r in fresh[:5]:
+            price = "zu verschenken" if r.get("price_type") == "free" else (
+                f"{r['price']:.0f} €" if r.get("price") is not None else "Preis auf Anfrage"
+            )
+            detour = f"+{round(r['detour_min'])} Min." if r.get("detour_min") is not None else "Umweg –"
+            lines.append(f"• {r['title'][:70]} – {price}, {detour}")
+        if len(fresh) > 5:
+            lines.append(f"… und {len(fresh) - 5} weitere")
+        if self.cfg.base_url:
+            lines += ["", f"{self.cfg.base_url.rstrip('/')}/?job={job_id}"]
+        try:
+            await telegram_send(token, chat, "\n".join(lines))
+        except TelegramError as exc:
+            log.warning("Telegram-Versand fehlgeschlagen: %s", exc)
 
     async def _webhook(self, title: str, body: str, job_id: str) -> None:
         url = self.cfg.notify_webhook.strip()

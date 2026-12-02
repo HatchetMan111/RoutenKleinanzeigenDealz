@@ -40,10 +40,10 @@ export const api = {
   notifications: () => req('/notifications'),
   notificationsRead: () => req('/notifications/read', { method: 'POST' }),
 
-  me: () => req('/auth/me'),
-  login: (email, password) =>
-    req('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  register: (email, password) =>
-    req('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  logout: () => req('/auth/logout', { method: 'POST' }),
+  settings: () => req('/settings'),
+  saveTelegram: (body) => req('/settings/telegram', { method: 'POST', body: JSON.stringify(body) }),
+  clearTelegram: () => req('/settings/telegram', { method: 'DELETE' }),
+  testTelegram: () => req('/settings/telegram/test', { method: 'POST' }),
+  telegramUpdates: () => req('/settings/telegram/updates'),
+
 }
