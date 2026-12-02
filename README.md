@@ -99,6 +99,14 @@ Die Datei `/opt/routendealz/.env` wird vom systemd-Service geladen:
 
 Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 
+### Fehlerbehebung
+
+- **`No module named routendealz`** – der Service braucht `PYTHONPATH=/opt/routendealz/src`
+  (steht im Unit). Installer ab Version 2 setzt das automatisch; danach
+  `pct exec <id> -- systemctl restart routendealz`.
+- **API antwortet nicht** – `pct exec <id> -- journalctl -u routendealz -n 50 --no-pager`.
+- **Container erneut einrichten** – Installer nochmal mit `--update` laufen lassen.
+
 ---
 
 ## API

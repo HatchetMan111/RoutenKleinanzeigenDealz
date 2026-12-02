@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RoutenDealz – inneres Installationsskript, läuft im LXC.
-# Versions-Marker: ROUTENDEALZ-INNER-VERSION 1
+# Versions-Marker: ROUTENDEALZ-INNER-VERSION 2
 set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/opt/routendealz}"
@@ -61,6 +61,14 @@ python3 -m venv "$APP_DIR/venv"
 "$APP_DIR/venv/bin/pip" install --quiet --upgrade pip >/dev/null
 "$APP_DIR/venv/bin/pip" install --quiet -r "$APP_DIR/requirements.txt"
 
+msg_info "Prüfe, ob das Paket importierbar ist"
+if ! PYTHONPATH="$APP_DIR/src" "$APP_DIR/venv/bin/python" -c "import routendealz" >/dev/null 2>&1; then
+  msg_error "routendealz lässt sich nicht importieren – Abbruch vor dem Service"
+  PYTHONPATH="$APP_DIR/src" "$APP_DIR/venv/bin/python" -c "import routendealz" || true
+  exit 1
+fi
+msg_ok "Paket routendealz importierbar"
+
 msg_info "Schreibe Konfiguration"
 cat > "$APP_DIR/.env" <<EOF
 ROUTENDEALZ_HOST=0.0.0.0
@@ -90,5 +98,11 @@ for _ in $(seq 1 30); do
   fi
   sleep 1
 done
+
+if ! curl -fsS -m 3 "http://127.0.0.1:$APP_PORT/api/health" >/dev/null 2>&1; then
+  msg_error "API antwortet nicht – letzte Service-Logs:"
+  journalctl -u routendealz -n 25 --no-pager || true
+  exit 1
+fi
 
 msg_ok "Installation abgeschlossen"

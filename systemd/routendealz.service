@@ -10,6 +10,9 @@ User=routendealz
 Group=routendealz
 WorkingDirectory=/opt/routendealz
 EnvironmentFile=/opt/routendealz/.env
+# Das Paket liegt unter src/ – ohne diesen Pfad findet `python -m routendealz`
+# das Modul nicht (Fehler: "No module named routendealz").
+Environment=PYTHONPATH=/opt/routendealz/src
 ExecStart=/opt/routendealz/venv/bin/python -m routendealz
 Restart=always
 RestartSec=3
