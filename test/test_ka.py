@@ -111,8 +111,7 @@ def test_detail_koordinaten():
 
 
 def test_free_pfad():
-    s = scraper()
-    assert s._search_url("x", "09116", 10, 1, None).startswith("https://www.kleinanzeigen.de/")
-    import inspect
-    src = inspect.getsource(s.search_free)
-    assert "/s-zu-verschenken/c192" in src
+    from routendealz.ka import BASE, FREE_PATH
+
+    assert FREE_PATH == "/s-zu-verschenken/c192"
+    assert BASE + FREE_PATH == "https://www.kleinanzeigen.de/s-zu-verschenken/c192"
