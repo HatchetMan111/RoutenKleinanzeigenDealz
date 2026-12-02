@@ -33,6 +33,8 @@ export default function ResultsList({
   onMaxDetour,
   onSelect,
   running,
+  watched,
+  onWatch,
 }) {
   const [sort, setSort] = useState('detour')
   const [filters, setFilters] = useState({ free: false, vb: false, shipping: false, image: false, min: '', max: '' })
@@ -187,63 +189,85 @@ export default function ResultsList({
       <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
         {sorted.map((r) => (
           <li key={r.id} className="min-w-0">
-            <button
-              onClick={() => onSelect(r)}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border text-left transition duration-200 hover:-translate-y-0.5"
+            <div
+              className="flex h-full flex-col overflow-hidden rounded-2xl border"
               style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
-                {r.image_url ? (
-                  <img
-                    src={r.image_url}
-                    alt={r.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
+              <button
+                type="button"
+                onClick={() => onSelect(r)}
+                className="group block w-full text-left"
+              >
+                <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
+                  {r.image_url ? (
+                    <img
+                      src={r.image_url}
+                      alt={r.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
+                    />
+                  ) : (
+                    <div className="grid h-full place-items-center text-xs" style={{ color: 'var(--faint)' }}>
+                      kein Bild
+                    </div>
+                  )}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-16"
+                    style={{ background: 'linear-gradient(to top, rgba(0,0,0,.72), transparent)' }}
                   />
-                ) : (
-                  <div className="grid h-full place-items-center text-xs" style={{ color: 'var(--faint)' }}>
-                    kein Bild
-                  </div>
-                )}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-16"
-                  style={{ background: 'linear-gradient(to top, rgba(0,0,0,.72), transparent)' }}
-                />
-                <span
-                  className={`chip absolute left-2 top-2 border-0 ${detourTone(r.detour_min)}`}
-                  title={r.detour_source === 'exact' ? 'Umweg über die genaue Position der Anzeige' : 'Umweg über die PLZ'}
-                >
-                  {r.detour_min == null ? 'Umweg –' : `+${Math.round(r.detour_min)} Min.`}
-                </span>
-                {(r.route_km != null || r.distance_km != null) && (
                   <span
-                    className="chip absolute right-2 top-2 border-0"
-                    style={{ background: 'rgba(0,0,0,.55)', color: '#e5e7dd' }}
-                    title="Kilometer-Position auf der Route"
+                    className={`chip absolute left-2 top-2 border-0 ${detourTone(r.detour_min)}`}
+                    title={
+                      r.detour_source === 'exact'
+                        ? 'Umweg über die genaue Position der Anzeige'
+                        : 'Umweg über die PLZ'
+                    }
                   >
-                    {r.route_km != null ? `km ${Math.round(r.route_km)}` : km(r.distance_km)}
+                    {r.detour_min == null ? 'Umweg –' : `+${Math.round(r.detour_min)} Min.`}
                   </span>
-                )}
-                <span className="absolute bottom-2 left-2 text-sm font-semibold text-white drop-shadow">
-                  {priceLabel(r)}
-                </span>
-              </div>
-              <div className="flex flex-1 flex-col p-3">
-                <div className="line-clamp-2 text-[13px] font-medium leading-snug">{r.title}</div>
-                {(r.matched_terms || []).length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {r.matched_terms.map((term) => (
-                      <span key={term} className="chip px-1.5 py-0.5 text-[10px]">
-                        {term}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-auto truncate pt-1.5 text-[11px]" style={{ color: 'var(--faint)' }}>
-                  {r.plz} {r.city}
+                  {(r.route_km != null || r.distance_km != null) && (
+                    <span
+                      className="chip absolute right-2 top-2 border-0"
+                      style={{ background: 'rgba(0,0,0,.55)', color: '#e5e7dd' }}
+                      title="Kilometer-Position auf der Route"
+                    >
+                      {r.route_km != null ? `km ${Math.round(r.route_km)}` : km(r.distance_km)}
+                    </span>
+                  )}
+                  <span className="absolute bottom-2 left-2 text-sm font-semibold text-white drop-shadow">
+                    {priceLabel(r)}
+                  </span>
                 </div>
+                <div className="px-3 pt-2.5">
+                  <div className="line-clamp-2 text-[13px] font-medium leading-snug">{r.title}</div>
+                </div>
+              </button>
+
+              <div className="mt-auto flex items-center gap-2 px-3 pb-2.5 pt-1.5">
+                <span className="min-w-0 flex-1 truncate text-[11px]" style={{ color: 'var(--faint)' }}>
+                  {r.plz} {r.city}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onWatch?.(r)}
+                  className="shrink-0 rounded-lg px-1.5 py-0.5 text-[11px] font-medium transition hover:bg-[var(--surface-2)]"
+                  style={{ color: watched?.has(r.ad_id) ? 'var(--accent)' : 'var(--muted)' }}
+                  aria-label={watched?.has(r.ad_id) ? 'Von der Merkliste entfernen' : 'Merken'}
+                >
+                  {watched?.has(r.ad_id) ? '★ gemerkt' : '☆ merken'}
+                </button>
               </div>
-            </button>
+
+              {(r.matched_terms || []).length > 0 && (
+                <div className="flex flex-wrap gap-1 px-3 pb-2.5">
+                  {r.matched_terms.map((term) => (
+                    <span key={term} className="chip px-1.5 py-0.5 text-[10px]">
+                      {term}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </li>
         ))}
       </ul>

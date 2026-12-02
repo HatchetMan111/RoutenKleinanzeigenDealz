@@ -75,8 +75,13 @@ Kleinanzeigen Treffer aus ganz Deutschland.
 - **Genauer Umweg** über die exakte Position jeder Anzeige (Detailseite), nicht nur PLZ
 - **Mehrere Suchbegriffe** gleichzeitig (bis zu 8, auch aus verschiedenen Kategorien):
   pro PLZ eine Abfrage je Begriff, gleiche Anzeigen werden zusammengeführt
-- **Nur verschenken** als eigener Modus: durchsucht die Kleinanzeigen-Kategorie
-  „Verschenken" (c192) in **allen Sachkategorien** – Sofa, Fahrrad, Werkzeug, Möbel …
+- **Nur verschenken** als eigener Modus (gleichwertige Kachel neben der Begriffssuche):
+  durchsucht die Kleinanzeigen-Kategorie „Verschenken" (c192) in **allen
+  Sachkategorien** – Sofa, Fahrrad, Werkzeug, Möbel … ganz ohne Suchbegriff
+- **Merkliste** mit Verfügbarkeits-Check: gespeicherte Deals behalten Preis und
+  Umweg, gelöschte Anzeigen werden als „nicht mehr verfügbar“ markiert
+- **Routen-Abgleich der Merkliste**: Start/Ziel eingeben und sehen, welche
+  gemerkten Deals noch auf dem Weg liegen (Umweg neu berechnet)
 - **Filter**: Preisspanne, nur verschenken, nur VB, Versand, mit Bild
 - **Sortierung** nach Umweg, Streckenreihenfolge (km), Preis oder Distanz
 - **Karte** mit Grundroute und einem Marker je Treffer (Leaflet, OSM)
@@ -140,6 +145,10 @@ Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 | `GET/POST/DELETE` | `/api/searches` | gespeicherte Suchen |
 | `POST` | `/api/searches/<id>/run` | sofort prüfen |
 | `GET` | `/api/notifications` | Meldungen |
+| `GET/POST` | `/api/watchlist` | Merkliste lesen / Anzeige merken |
+| `DELETE` | `/api/watchlist/<ad_id>` | Eintrag entfernen |
+| `POST` | `/api/watchlist/check` | Verfügbarkeit + Preis prüfen |
+| `POST` | `/api/watchlist/route` | Merkliste gegen Strecke abgleichen |
 | `GET` | `/api/settings` | Telegram-Status (Token nur angedeutet) |
 | `POST` | `/api/settings/telegram` | Token/Chat-ID/aktiv speichern |
 | `POST` | `/api/settings/telegram/test` | Testnachricht senden |

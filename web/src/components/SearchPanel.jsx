@@ -211,6 +211,44 @@ export default function SearchPanel({
         )}
       </div>
 
+      {/* Modus zuerst: Verschenken braucht keinen Suchbegriff. */}
+      <div className="grid grid-cols-2 gap-2">
+        {[
+          ['query', 'Suchbegriffe', 'Sofa, Fahrrad …', '🔍'],
+          ['free', 'Verschenken', 'alles, alle Kategorien', '🎁'],
+        ].map(([key, label, hint, icon]) => {
+          const active = (form.mode || 'query') === key
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => set('mode')(key)}
+              className="rounded-xl border px-3 py-2 text-left transition"
+              style={
+                active
+                  ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--accent-ink)' }
+                  : { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text)' }
+              }
+              title={
+                key === 'free'
+                  ? 'Alle Verschenk-Anzeigen auf der Route – ohne Suchbegriff, alle Kategorien'
+                  : 'Nach Begriffen suchen (mehrere möglich)'
+              }
+            >
+              <span className="text-[13px] font-semibold">
+                {icon} {label}
+              </span>
+              <span
+                className="mt-0.5 block text-[10px] leading-tight"
+                style={{ color: active ? 'rgba(10,14,11,.72)' : 'var(--faint)' }}
+              >
+                {hint}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
       <div className="relative space-y-3.5">
         {/* Verbindungslinie zwischen Start und Ziel */}
         <span
@@ -231,35 +269,6 @@ export default function SearchPanel({
           placeholder="z. B. Potsdam"
           marker="goal"
         />
-      </div>
-
-      <div className="grid grid-cols-2 gap-1 rounded-xl border p-1" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-        {[
-          ['query', 'Suchbegriffe'],
-          ['free', 'Nur verschenken'],
-        ].map(([key, label]) => {
-          const active = (form.mode || 'query') === key
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => set('mode')(key)}
-              className="rounded-lg px-2 py-1.5 text-[12px] font-medium transition"
-              style={
-                active
-                  ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                  : { color: 'var(--muted)' }
-              }
-              title={
-                key === 'free'
-                  ? 'Alle Verschenk-Anzeigen auf der Route – ohne Suchbegriff, alle Kategorien'
-                  : 'Nach Begriffen suchen (mehrere möglich)'
-              }
-            >
-              {label}
-            </button>
-          )
-        })}
       </div>
 
       {(form.mode || 'query') === 'free' ? (
@@ -363,7 +372,7 @@ export default function SearchPanel({
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" strokeLinecap="round" />
               </svg>
-              Route durchsuchen
+              {form.mode === 'free' ? 'Verschenk-Deals finden' : 'Route durchsuchen'}
             </>
           )}
         </button>

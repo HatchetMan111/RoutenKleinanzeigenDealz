@@ -60,6 +60,8 @@ class Engine:
         self.geo = Geocoder(cfg)
         self.router = Router(cfg)
         self._jobs: dict[str, asyncio.Task] = {}
+        # Optional: Start/Ziel der letzten Suche für den Umweg-Check der Merkliste
+        self._watch_route: tuple[tuple[float, float], tuple[float, float]] | None = None
 
     async def close(self) -> None:
         await self.ka.close()
@@ -141,6 +143,42 @@ class Engine:
         payload = {"listings": listings, "plz": plz}
         self.db.cache_put(key, payload)
         return listings, False
+
+    # ── Verfügbarkeit / Merkliste ───────────────────────────────────────────
+    async def check_watch_item(self, item: dict) -> dict:
+        """Prüft eine gemerkte Anzeige: noch da? Preis geändert? Umweg neu?"""
+        try:
+            detail = await self.ka.detail(item["url"])
+        except Gedrosselt as exc:
+            log.warning("Verfügbarkeitsprüfung gedrosselt: %s", exc)
+            return {"status": "unknown"}
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Verfügbarkeitsprüfung fehlgeschlagen: %s", exc)
+            return {"status": "unknown"}
+        if not detail.get("available"):
+            self.db.watch_update(item["ad_id"], status="gone", last_seen_at=time.time())
+            return {"status": "gone"}
+        update: dict = {"status": "active", "last_seen_at": time.time()}
+        new_price = detail.get("price")
+        changed = False
+        if new_price is not None and item.get("price") != new_price:
+            update["price"] = new_price
+            update["price_type"] = "free" if new_price == 0 else item.get("price_type", "fixed")
+            changed = True
+        if detail.get("lat") is not None and item.get("lat") != detail.get("lat"):
+            update["lat"] = detail["lat"]
+            update["lon"] = detail["lon"]
+        # Umweg neu rechnen, wenn die Route der gespeicherten Suche bekannt ist
+        if self._watch_route and update.get("lat") is not None:
+            detour, _ = await self.router.detour_minutes(
+                self._watch_route[0], self._watch_route[1], (update["lat"], update["lon"])
+            )
+            update["detour_min"] = detour
+        self.db.watch_update(item["ad_id"], **update)
+        return {"status": "active", "changed": changed, "price": new_price}
+
+    def set_watch_route(self, start: tuple[float, float], goal: tuple[float, float]) -> None:
+        self._watch_route = (start, goal)
 
     # ── Job ─────────────────────────────────────────────────────────────────
     async def run_job(self, job_id: str) -> None:

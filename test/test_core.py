@@ -118,3 +118,15 @@ def test_job_queries_fallback():
         "Fahrrad",
     ]
     assert job_queries({"query": "Sofa", "queries": "kaputt"}) == ["Sofa"]
+
+
+def test_merkliste(tmp_path):
+    db = Database(str(tmp_path / "w.db"))
+    db.watch_add({"ad_id": "1", "title": "Sofa", "url": "u1", "price": 10})
+    db.watch_add({"ad_id": "2", "title": "Rad", "url": "u2", "price": 0})
+    assert len(db.watch_list()) == 2
+    db.watch_update("1", status="gone")
+    assert len(db.watch_list()) == 1
+    assert len(db.watch_list(include_gone=True)) == 2
+    db.watch_remove("2")
+    assert len(db.watch_list(include_gone=True)) == 1

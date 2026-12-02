@@ -62,6 +62,12 @@ class KaScraper:
         await self._client.aclose()
 
     async def _get(self, url: str, params: dict[str, Any], fresh: bool = False) -> str:
+        text, _ = await self._fetch(url, params, fresh)
+        return text
+
+    async def _fetch(
+        self, url: str, params: dict[str, Any], fresh: bool = False
+    ) -> tuple[str, str]:
         async with self._lock:
             wait = max(self.cfg.ka_min_interval, self._backoff) - (time.time() - self._last)
             if wait > 0:
@@ -95,7 +101,7 @@ class KaScraper:
             raise RuntimeError(f"HTTP {res.status_code} bei {url}")
         # Backoff langsam zurücknehmen, wenn es wieder läuft.
         self._backoff = max(0.0, self._backoff - 1.0)
-        return res.text
+        return res.text, str(res.url)
 
     def _search_url(self, query: str, plz: str, radius_km: int, page: int, category: str | None) -> str:
         # Pfad-Segment kodiert die Kategorie: k0[c<cat>]l0
@@ -272,9 +278,18 @@ class KaScraper:
         }
 
     async def detail(self, url: str) -> dict:
-        """Detailseite: Beschreibung, Zustand, PLZ und exakte Koordinaten."""
-        html = await self._get(url, {}, fresh=True)
-        return self.parse_detail(html)
+        """Detailseite: Beschreibung, Zustand, PLZ, Preis und Koordinaten.
+
+        Gelöschte Anzeigen leiten auf /s-suchen.html um; das erkennen wir am
+        fehlenden Produkt-Meta und markieren den Treffer als nicht verfügbar.
+        """
+        html, final_url = await self._fetch(url, {}, fresh=True)
+        data = self.parse_detail(html)
+        data["finalUrl"] = final_url
+        data["available"] = (
+            "/s-suchen" not in final_url and bool(data.get("title") or data.get("lat"))
+        )
+        return data
 
     def parse_detail(self, html: str) -> dict:
         soup = BeautifulSoup(html, "html.parser")
@@ -310,6 +325,14 @@ class KaScraper:
             el = soup.select_one(f"meta[property='{prop}']")
             return (el.get("content") or "").strip() if el else ""
 
+        price_el = soup.select_one("[itemprop='price']")
+        price = None
+        if price_el is not None:
+            try:
+                price = float(price_el.get("content") or "0")
+            except ValueError:
+                price = None
+
         lat = lon = None
         try:
             lat = float(meta("og:latitude")) or None
@@ -323,8 +346,10 @@ class KaScraper:
             "condition": condition,
             "plz": item_plz,
             "locality": meta("og:locality"),
+            "title": meta("og:title"),
             "lat": lat,
             "lon": lon,
+            "price": price,
         }
 
 

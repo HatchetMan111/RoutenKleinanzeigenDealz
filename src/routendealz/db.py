@@ -127,6 +127,25 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS idx_notifications_user
     ON notifications(user_id, read_at, created_at);
 
+CREATE TABLE IF NOT EXISTS watchlist (
+    ad_id        TEXT PRIMARY KEY,
+    title        TEXT NOT NULL,
+    url          TEXT NOT NULL,
+    price        REAL,
+    price_type   TEXT NOT NULL DEFAULT 'fixed',
+    image_url    TEXT,
+    plz          TEXT,
+    city         TEXT,
+    lat          REAL,
+    lon          REAL,
+    detour_min   REAL,
+    route_km     REAL,
+    job_id       TEXT,
+    status       TEXT NOT NULL DEFAULT 'active',
+    last_seen_at REAL,
+    created_at   REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS kv (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -450,6 +469,58 @@ class Database:
                 con.execute(
                     "UPDATE notifications SET read_at=? WHERE read_at IS NULL", (time.time(),)
                 )
+
+    # ── Merkliste ───────────────────────────────────────────────────────────
+    def watch_add(self, item: dict) -> str:
+        ad_id = str(item.get("ad_id") or item.get("url"))
+        with self.connect() as con:
+            con.execute(
+                "INSERT INTO watchlist(ad_id,title,url,price,price_type,image_url,plz,"
+                "city,lat,lon,detour_min,route_km,job_id,status,last_seen_at,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(ad_id) DO UPDATE SET title=excluded.title,url=excluded.url,"
+                "price=excluded.price,price_type=excluded.price_type,"
+                "image_url=excluded.image_url,status='active'",
+                (
+                    ad_id,
+                    item.get("title", ""),
+                    item.get("url", ""),
+                    item.get("price"),
+                    item.get("price_type", "fixed"),
+                    item.get("image_url"),
+                    item.get("plz"),
+                    item.get("city"),
+                    item.get("lat"),
+                    item.get("lon"),
+                    item.get("detour_min"),
+                    item.get("route_km"),
+                    item.get("job_id"),
+                    "active",
+                    time.time(),
+                    time.time(),
+                ),
+            )
+        return ad_id
+
+    def watch_list(self, include_gone: bool = False) -> list[dict]:
+        sql = "SELECT * FROM watchlist"
+        if not include_gone:
+            sql += " WHERE status='active'"
+        sql += " ORDER BY created_at DESC"
+        with self.connect() as con:
+            rows = con.execute(sql).fetchall()
+        return [dict(r) for r in rows]
+
+    def watch_update(self, ad_id: str, **kw: Any) -> None:
+        if not kw:
+            return
+        sets = ", ".join(f"{k}=?" for k in kw)
+        with self.connect() as con:
+            con.execute(f"UPDATE watchlist SET {sets} WHERE ad_id=?", (*kw.values(), ad_id))
+
+    def watch_remove(self, ad_id: str) -> None:
+        with self.connect() as con:
+            con.execute("DELETE FROM watchlist WHERE ad_id=?", (ad_id,))
 
     # ── Nutzer ──────────────────────────────────────────────────────────────
     def count_users(self) -> int:

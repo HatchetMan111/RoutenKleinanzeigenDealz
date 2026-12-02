@@ -394,6 +394,63 @@ async def notifications_read(request: Request) -> dict:
     return {"ok": True}
 
 
+# ── Merkliste ───────────────────────────────────────────────────────────────
+@app.get("/api/watchlist")
+async def watchlist() -> list[dict]:
+    items = DB.watch_list(include_gone=True)
+    for item in items:
+        if item.get("last_seen_at") is None:
+            item["last_seen_at"] = None
+    return items
+
+
+@app.post("/api/watchlist")
+async def watch_add(payload: dict) -> dict:
+    if not payload.get("url") or "kleinanzeigen.de" not in str(payload["url"]):
+        raise HTTPException(status_code=400, detail="Nur Kleinanzeigen-URLs")
+    ad_id = DB.watch_add(payload)
+    return {"adId": ad_id, "ok": True}
+
+
+@app.delete("/api/watchlist/{ad_id}")
+async def watch_remove(ad_id: str) -> dict:
+    DB.watch_remove(ad_id)
+    return {"ok": True}
+
+
+@app.post("/api/watchlist/check")
+async def watch_check() -> dict:
+    """Alle gemerkten Anzeigen prüfen: noch verfügbar, Preis, Umweg."""
+    items = DB.watch_list()
+    checked = changed = gone = 0
+    for item in items[:60]:
+        res = await ENGINE.check_watch_item(item)
+        checked += 1
+        if res.get("status") == "gone":
+            gone += 1
+        elif res.get("changed"):
+            changed += 1
+    return {"checked": checked, "gone": gone, "changed": changed, "total": len(items)}
+
+
+@app.post("/api/watchlist/route")
+async def watch_route(payload: GeoIn) -> dict:
+    """Merkliste gegen eine Strecke prüfen: welche Deals liegen noch auf dem Weg?"""
+    a, b = await geocode_pair(payload.start, payload.goal)
+    ENGINE.set_watch_route((a["lat"], a["lon"]), (b["lat"], b["lon"]))
+    items = DB.watch_list()
+    out = []
+    for item in items:
+        if item.get("lat") is None:
+            continue
+        detour, _ = await ENGINE.router.detour_minutes(
+            (a["lat"], a["lon"]), (b["lat"], b["lon"]), (item["lat"], item["lon"])
+        )
+        DB.watch_update(item["ad_id"], detour_min=detour)
+        out.append({**item, "detour_min": detour})
+    return {"start": a["label"], "goal": b["label"], "items": out}
+
+
 # ── Einstellungen ───────────────────────────────────────────────────────────
 @app.get("/api/settings")
 async def get_settings() -> dict:

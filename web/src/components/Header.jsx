@@ -77,7 +77,8 @@ export default function Header({ theme, onTheme, tab, onTab, unread = 0 }) {
         >
           {[
             ['search', 'Suche'],
-            ['saved', 'Gespeichert'],
+            ['saved', 'Suchen'],
+            ['watch', 'Merkliste'],
             ['settings', 'Einstellungen'],
           ].map(([key, label]) => {
             const active = tab === key

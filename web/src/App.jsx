@@ -6,6 +6,7 @@ import RouteMap from './components/RouteMap.jsx'
 import ResultsList from './components/ResultsList.jsx'
 import DetailDrawer from './components/DetailDrawer.jsx'
 import SavedSearches from './components/SavedSearches.jsx'
+import Watchlist from './components/Watchlist.jsx'
 import NotificationsPanel from './components/NotificationsPanel.jsx'
 import SettingsPanel from './components/SettingsPanel.jsx'
 import Toast from './components/Toast.jsx'
@@ -34,6 +35,8 @@ export default function App() {
   const [maxDetour, setMaxDetour] = useState(null)
   const [detailUrl, setDetailUrl] = useState(null)
   const [saved, setSaved] = useState([])
+  const [watch, setWatch] = useState([])
+  const [watchBusy, setWatchBusy] = useState(false)
   const [notifications, setNotifications] = useState([])
   const [toast, setToast] = useState(null)
   const [config, setConfig] = useState(null)
@@ -43,6 +46,7 @@ export default function App() {
   const refreshSide = useCallback(() => {
     api.searches().then(setSaved).catch(() => {})
     api.notifications().then(setNotifications).catch(() => {})
+    api.watchlist().then(setWatch).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -156,6 +160,58 @@ export default function App() {
     [notify, refreshSide],
   )
 
+  const toggleWatch = useCallback(
+    async (item) => {
+      try {
+        if (watch.some((w) => w.ad_id === item.ad_id)) {
+          await api.watchRemove(item.ad_id)
+          setWatch((list) => list.filter((w) => w.ad_id !== item.ad_id))
+          notify('Von der Merkliste entfernt.', 'info')
+        } else {
+          await api.watchAdd({ ...item, job_id: job?.id })
+          refreshSide()
+          notify('Gemerkt – bleibt mit Preis und Umweg gespeichert.')
+        }
+      } catch (err) {
+        notify(String(err.message || err), 'err')
+      }
+    },
+    [watch, job, refreshSide, notify],
+  )
+
+  const checkWatch = useCallback(async () => {
+    setWatchBusy(true)
+    try {
+      const res = await api.watchCheck()
+      refreshSide()
+      notify(
+        `${res.checked} geprüft · ${res.changed} Preisänderung · ${res.gone} nicht mehr verfügbar`,
+        res.gone ? 'info' : 'ok',
+      )
+    } catch (err) {
+      notify(String(err.message || err), 'err')
+    } finally {
+      setWatchBusy(false)
+    }
+  }, [refreshSide, notify])
+
+  const watchRoute = useCallback(
+    async (start, goal) => {
+      setWatchBusy(true)
+      try {
+        const res = await api.watchRoute(start, goal)
+        refreshSide()
+        const near = res.items.filter((i) => i.detour_min != null && i.detour_min <= 30).length
+        notify(`${near} Deals liegen auf der Route ${res.start} → ${res.goal}.`)
+      } catch (err) {
+        notify(String(err.message || err), 'err')
+      } finally {
+        setWatchBusy(false)
+      }
+    },
+    [refreshSide, notify],
+  )
+
   const removeSaved = useCallback(
     async (id) => {
       await api.deleteSearch(id)
@@ -204,6 +260,19 @@ export default function App() {
           {tab === 'saved' && (
             <SavedSearches items={saved} onRun={runSaved} onDelete={removeSaved} />
           )}
+          {tab === 'watch' && (
+            <Watchlist
+              items={watch}
+              onRemove={async (id) => {
+                await api.watchRemove(id)
+                refreshSide()
+              }}
+              onCheck={checkWatch}
+              onRoute={watchRoute}
+              busy={watchBusy}
+              notify={notify}
+            />
+          )}
           {tab === 'settings' && <SettingsPanel notify={notify} />}
           <div className="hidden lg:block">
             <NotificationsPanel
@@ -232,6 +301,8 @@ export default function App() {
             onMaxDetour={setMaxDetour}
             onSelect={(r) => setDetailUrl(r.url)}
             running={running}
+            watched={new Set(watch.map((w) => w.ad_id))}
+            onWatch={toggleWatch}
           />
           <div className="lg:hidden">
             <NotificationsPanel

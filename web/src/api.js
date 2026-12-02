@@ -40,6 +40,13 @@ export const api = {
   notifications: () => req('/notifications'),
   notificationsRead: () => req('/notifications/read', { method: 'POST' }),
 
+  watchlist: () => req('/watchlist'),
+  watchAdd: (item) => req('/watchlist', { method: 'POST', body: JSON.stringify(item) }),
+  watchRemove: (adId) => req(`/watchlist/${encodeURIComponent(adId)}`, { method: 'DELETE' }),
+  watchCheck: () => req('/watchlist/check', { method: 'POST' }),
+  watchRoute: (start, goal) =>
+    req('/watchlist/route', { method: 'POST', body: JSON.stringify({ start, goal }) }),
+
   settings: () => req('/settings'),
   saveTelegram: (body) => req('/settings/telegram', { method: 'POST', body: JSON.stringify(body) }),
   clearTelegram: () => req('/settings/telegram', { method: 'DELETE' }),
