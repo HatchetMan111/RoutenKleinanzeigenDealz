@@ -19,6 +19,10 @@ const initialForm = {
   categoryId: '',
 }
 
+// Einmalig prüfen, ob wir auf einem schmalen Gerät sind (für das einklappbare
+// Suchformular). Kein Resize-Listener nötig – ein Wechsel der Klasse ist genug.
+const isNarrow = () => window.matchMedia('(max-width: 1023px)').matches
+
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('rd-theme') || 'dark')
   const [tab, setTab] = useState('search')
@@ -33,26 +37,27 @@ export default function App() {
   const [notifications, setNotifications] = useState([])
   const [toast, setToast] = useState(null)
   const [config, setConfig] = useState(null)
+  const [condensed, setCondensed] = useState(false)
 
   const notify = useCallback((text, tone = 'ok') => setToast({ text, tone, id: Date.now() }), [])
-
-  // Theme-Klasse am <html> + merken
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    localStorage.setItem('rd-theme', theme)
-  }, [theme])
-
-  // Grundzustand laden
-  useEffect(() => {
-    api.config().then(setConfig).catch(() => {})
-    api.me().then((r) => setUser(r.user)).catch(() => {})
-    refreshSide()
-  }, [])
-
   const refreshSide = useCallback(() => {
     api.searches().then(setSaved).catch(() => {})
     api.notifications().then(setNotifications).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0a0e0b' : '#f4f6f1')
+    localStorage.setItem('rd-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    api.config().then(setConfig).catch(() => {})
+    api.me().then((r) => setUser(r.user)).catch(() => {})
+    refreshSide()
+  }, [refreshSide])
 
   // Job laden und pollen, solange er läuft
   useEffect(() => {
@@ -98,6 +103,7 @@ export default function App() {
         setMaxDetour(payload.maxDetourMin)
         setJobId(id)
         setTab('search')
+        if (isNarrow()) setCondensed(true)
       } catch (err) {
         notify(String(err.message || err), 'err')
       }
@@ -136,6 +142,7 @@ export default function App() {
         if (res.job_id) {
           setJobId(res.job_id)
           setMaxDetour(null)
+          if (isNarrow()) setCondensed(true)
         }
       } catch (err) {
         notify(String(err.message || err), 'err')
@@ -155,12 +162,17 @@ export default function App() {
 
   const results = useMemo(() => job?.results || [], [job])
   const visible = useMemo(
-    () => (maxDetour == null ? results : results.filter((r) => r.detour_min != null && r.detour_min <= maxDetour)),
+    () =>
+      maxDetour == null
+        ? results
+        : results.filter((r) => r.detour_min != null && r.detour_min <= maxDetour),
     [results, maxDetour],
   )
 
+  const running = job?.status === 'running' || job?.status === 'queued'
+
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <Header
         theme={theme}
         onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -176,8 +188,8 @@ export default function App() {
         unread={notifications.filter((n) => !n.read_at).length}
       />
 
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 pb-16 pt-4 lg:grid-cols-[380px_1fr]">
-        <div className="space-y-4">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-8 pt-3 sm:px-4 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start lg:gap-4">
+        <div className="min-w-0 space-y-3">
           {tab === 'search' ? (
             <SearchPanel
               form={form}
@@ -185,27 +197,32 @@ export default function App() {
               onSubmit={startSearch}
               onSave={saveSearch}
               config={config}
-              busy={job?.status === 'running' || job?.status === 'queued'}
+              busy={running}
+              condensed={condensed}
+              onExpand={() => setCondensed(false)}
+              job={job}
             />
           ) : (
             <SavedSearches items={saved} onRun={runSaved} onDelete={removeSaved} />
           )}
-          <NotificationsPanel
-            items={notifications}
-            onRead={async () => {
-              await api.notificationsRead()
-              refreshSide()
-            }}
-            onOpen={(n) => {
-              if (n.job_id) {
-                setJobId(n.job_id)
-                setMaxDetour(null)
-              }
-            }}
-          />
+          <div className="hidden lg:block">
+            <NotificationsPanel
+              items={notifications}
+              onRead={async () => {
+                await api.notificationsRead()
+                refreshSide()
+              }}
+              onOpen={(n) => {
+                if (n.job_id) {
+                  setJobId(n.job_id)
+                  setMaxDetour(null)
+                }
+              }}
+            />
+          </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="mt-3 min-w-0 space-y-3 lg:mt-0">
           <RouteMap job={job} results={visible} onSelect={(r) => setDetailUrl(r.url)} />
           <ResultsList
             job={job}
@@ -214,9 +231,30 @@ export default function App() {
             maxDetour={maxDetour}
             onMaxDetour={setMaxDetour}
             onSelect={(r) => setDetailUrl(r.url)}
+            running={running}
           />
+          <div className="lg:hidden">
+            <NotificationsPanel
+              items={notifications}
+              onRead={async () => {
+                await api.notificationsRead()
+                refreshSide()
+              }}
+              onOpen={(n) => {
+                if (n.job_id) {
+                  setJobId(n.job_id)
+                  setMaxDetour(null)
+                  setCondensed(true)
+                }
+              }}
+            />
+          </div>
         </div>
       </main>
+
+      <footer className="safe-bottom mt-auto border-t px-4 pt-4 text-center text-[11px]" style={{ borderColor: 'var(--border)', color: 'var(--faint)' }}>
+        RoutenDealz · lokale Streckensuche · Umweg in Minuten, nicht Luftlinie
+      </footer>
 
       {detailUrl && <DetailDrawer url={detailUrl} onClose={() => setDetailUrl(null)} />}
       {authOpen && (

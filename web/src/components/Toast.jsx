@@ -1,4 +1,4 @@
-// Kurze Statusmeldung unten rechts, verschwindet von selbst.
+// Kurze Statusmeldung unten, verschwindet von selbst.
 
 import { useEffect } from 'react'
 
@@ -10,13 +10,17 @@ export default function Toast({ toast, onDone }) {
 
   const tone =
     toast.tone === 'err'
-      ? 'border-rose-500/40 bg-rose-950/90 text-rose-100'
+      ? { background: 'rgba(80,7,20,.92)', borderColor: 'rgba(244,63,94,.45)', color: '#ffe4e6' }
       : toast.tone === 'info'
-        ? 'border-white/15 bg-ink-850/95 text-zinc-200'
-        : 'border-lime-400/40 bg-ink-850/95 text-lime-100'
+        ? { background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }
+        : { background: 'var(--surface)', borderColor: 'var(--accent)', color: 'var(--text)' }
 
   return (
-    <div className={`fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm shadow-soft ${tone}`}>
+    <div
+      className="fixed inset-x-3 bottom-3 z-50 rounded-xl border px-4 py-3 text-sm shadow-lg sm:inset-x-auto sm:right-4 sm:max-w-sm"
+      style={tone}
+      role="status"
+    >
       {toast.text}
     </div>
   )

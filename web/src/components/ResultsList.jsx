@@ -1,12 +1,41 @@
-// Trefferliste mit Umweg-Ampel und Filterleiste.
+// Trefferliste mit Umweg-Ampel, Filterleiste und Skeleton beim Suchen.
 
 import { useMemo, useState } from 'react'
-import { detourTone, km, minutes, priceLabel } from '../format.js'
+import { detourTone, km, priceLabel } from '../format.js'
 
 const FILTERS = [5, 10, 20, 30]
 
-export default function ResultsList({ job, items, total, maxDetour, onMaxDetour, onSelect }) {
+function Skeleton() {
+  return (
+    <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <li
+          key={i}
+          className="overflow-hidden rounded-2xl border"
+          style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
+        >
+          <div className="aspect-[4/3] w-full animate-pulse" style={{ background: 'var(--surface-2)' }} />
+          <div className="space-y-2 p-3">
+            <div className="h-3 w-4/5 animate-pulse rounded" style={{ background: 'var(--surface-2)' }} />
+            <div className="h-3 w-2/5 animate-pulse rounded" style={{ background: 'var(--surface-2)' }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default function ResultsList({
+  job,
+  items,
+  total,
+  maxDetour,
+  onMaxDetour,
+  onSelect,
+  running,
+}) {
   const [sort, setSort] = useState('detour')
+
   const sorted = useMemo(() => {
     const copy = [...items]
     if (sort === 'detour') copy.sort((a, b) => (a.detour_min ?? 1e9) - (b.detour_min ?? 1e9))
@@ -15,35 +44,49 @@ export default function ResultsList({ job, items, total, maxDetour, onMaxDetour,
     return copy
   }, [items, sort])
 
+  const chip = (active) => ({
+    background: active ? 'var(--accent)' : 'var(--surface-2)',
+    borderColor: active ? 'var(--accent)' : 'var(--border)',
+    color: active ? 'var(--accent-ink)' : 'var(--muted)',
+  })
+
   return (
-    <section className="card p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold">
-          {job ? `${items.length} Treffer` : 'Noch keine Suche'}
-          {job && total !== items.length && <span className="text-zinc-500"> von {total}</span>}
+    <section className="card p-3 sm:p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="text-[15px] font-semibold tracking-tight">
+          {job ? `${items.length} Treffer` : 'Treffer entlang der Route'}
+          {job && total !== items.length && (
+            <span className="ml-1 text-xs font-normal" style={{ color: 'var(--faint)' }}>
+              von {total}
+            </span>
+          )}
         </h2>
-        <div className="ml-auto flex items-center gap-1">
-          {FILTERS.map((f) => (
+
+        <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          <div className="no-scrollbar flex max-w-[15rem] items-center gap-1.5 overflow-x-auto sm:max-w-none">
+            {FILTERS.map((f) => (
+              <button
+                key={f}
+                onClick={() => onMaxDetour(maxDetour === f ? null : f)}
+                className="chip chip-btn shrink-0"
+                style={chip(maxDetour === f)}
+              >
+                ≤ {f} Min.
+              </button>
+            ))}
             <button
-              key={f}
-              onClick={() => onMaxDetour(maxDetour === f ? null : f)}
-              className={`chip ${
-                maxDetour === f ? 'bg-lime-400 text-ink-950' : 'bg-white/5 text-zinc-300 hover:bg-white/10'
-              }`}
+              onClick={() => onMaxDetour(null)}
+              className="chip chip-btn shrink-0"
+              style={chip(maxDetour == null)}
             >
-              ≤ {f} Min.
+              alle
             </button>
-          ))}
-          <button
-            onClick={() => onMaxDetour(null)}
-            className={`chip ${maxDetour == null ? 'bg-lime-400 text-ink-950' : 'bg-white/5 text-zinc-300 hover:bg-white/10'}`}
-          >
-            alle
-          </button>
+          </div>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
-            className="ml-2 rounded-lg border border-white/10 bg-ink-950 px-2 py-1 text-xs text-zinc-300"
+            className="field h-9 w-auto shrink-0 px-2 py-0 text-xs"
+            aria-label="Sortierung"
           >
             <option value="detour">Umweg</option>
             <option value="price">Preis</option>
@@ -52,45 +95,72 @@ export default function ResultsList({ job, items, total, maxDetour, onMaxDetour,
         </div>
       </div>
 
-      {!job && <p className="text-sm text-zinc-500">Starte eine Suche, um Treffer entlang der Route zu sehen.</p>}
-      {job?.status === 'error' && (
-        <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{job.error}</p>
+      {!job && !running && (
+        <div className="rounded-xl border border-dashed px-4 py-8 text-center" style={{ borderColor: 'var(--border)' }}>
+          <p className="text-sm" style={{ color: 'var(--muted)' }}>
+            Starte eine Suche – Treffer erscheinen hier und auf der Karte.
+          </p>
+        </div>
       )}
-      {job?.status === 'done' && items.length === 0 && (
-        <p className="text-sm text-zinc-500">
-          Keine Treffer im gewählten Umweg. Erhöhe den Umweg-Puffer oder den Umkreis je PLZ.
+
+      {job?.status === 'error' && (
+        <p className="rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(244,63,94,.12)', color: '#fda4af' }}>
+          {job.error}
         </p>
       )}
 
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {running && items.length === 0 && <Skeleton />}
+
+      {job?.status === 'done' && items.length === 0 && (
+        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+          Keine Treffer im gewählten Umweg. Erhöhe den Puffer oder den Umkreis je PLZ.
+        </p>
+      )}
+
+      <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
         {sorted.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className="min-w-0">
             <button
               onClick={() => onSelect(r)}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-ink-950/50 text-left transition hover:border-lime-400/40 hover:bg-ink-900"
+              className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border text-left transition duration-200 hover:-translate-y-0.5"
+              style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-ink-800">
+              <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
                 {r.image_url ? (
                   <img
                     src={r.image_url}
                     alt={r.title}
                     loading="lazy"
-                    className="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
                   />
                 ) : (
-                  <div className="grid h-full place-items-center text-xs text-zinc-500">kein Bild</div>
+                  <div className="grid h-full place-items-center text-xs" style={{ color: 'var(--faint)' }}>
+                    kein Bild
+                  </div>
                 )}
-                <span className={`absolute left-2 top-2 chip ${detourTone(r.detour_min)}`}>
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-16"
+                  style={{ background: 'linear-gradient(to top, rgba(0,0,0,.72), transparent)' }}
+                />
+                <span className={`chip absolute left-2 top-2 border-0 ${detourTone(r.detour_min)}`}>
                   {r.detour_min == null ? 'Umweg –' : `+${Math.round(r.detour_min)} Min.`}
                 </span>
-              </div>
-              <div className="flex flex-1 flex-col gap-1 p-3">
-                <div className="line-clamp-2 text-sm font-medium leading-snug">{r.title}</div>
-                <div className="mt-auto flex items-center justify-between pt-1">
-                  <span className="text-sm font-semibold text-lime-300">{priceLabel(r)}</span>
-                  <span className="text-[11px] text-zinc-500">
-                    {r.plz} {r.city} {km(r.distance_km) && `· ${km(r.distance_km)}`}
+                {r.distance_km != null && (
+                  <span
+                    className="chip absolute right-2 top-2 border-0"
+                    style={{ background: 'rgba(0,0,0,.55)', color: '#e5e7dd' }}
+                  >
+                    {km(r.distance_km)}
                   </span>
+                )}
+                <span className="absolute bottom-2 left-2 text-sm font-semibold text-white drop-shadow">
+                  {priceLabel(r)}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-col p-3">
+                <div className="line-clamp-2 text-[13px] font-medium leading-snug">{r.title}</div>
+                <div className="mt-auto pt-1.5 text-[11px]" style={{ color: 'var(--faint)' }}>
+                  {r.plz} {r.city}
                 </div>
               </div>
             </button>

@@ -2,88 +2,211 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Farbwelt ──────────────────────────────────────────────────────────────
+   Dunkel als Standard (Ink + Limette), Hell als ruhige Papier-Variante.
+   Alles über Variablen, damit Karten/Buttons nicht doppelt gepflegt werden. */
+:root {
+  --bg: #0a0e0b;
+  --bg-glow: rgba(198, 242, 78, 0.10);
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-2: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f2f5ef;
+  --muted: #a4aca0;
+  --faint: #7d857a;
+  --accent: #c8f751;
+  --accent-ink: #0a0e0b;
+  --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+}
+
+html:not(.dark) {
+  --bg: #f4f6f1;
+  --bg-glow: rgba(160, 210, 40, 0.16);
+  --surface: #ffffff;
+  --surface-2: #f1f4ec;
+  --border: #e1e6db;
+  --border-strong: #cfd7c6;
+  --text: #161b13;
+  --muted: #5b6556;
+  --faint: #7c8677;
+  --accent: #a8dc1f;
+  --accent-ink: #0a0e0b;
+  --shadow: 0 18px 40px -28px rgba(20, 30, 10, 0.35);
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Sicherheitsnetz gegen seitliches Verschieben auf kleinen Geräten */
+    overflow-x: clip;
   }
   body {
-    @apply bg-ink-950 text-zinc-100 antialiased;
-    font-feature-settings: "ss01", "cv11";
+    margin: 0;
+    background-color: var(--bg);
+    background-image: radial-gradient(
+      120% 80% at 50% -10%,
+      var(--bg-glow) 0%,
+      transparent 60%
+    );
+    background-repeat: no-repeat;
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
-  html:not(.dark) body {
-    @apply bg-zinc-50 text-zinc-900;
+  img {
+    max-width: 100%;
   }
-  /* Leaflet-Karte an das Theme anpassen */
+  /* Leaflet an das Theme anpassen */
   .leaflet-container {
-    @apply bg-ink-900;
+    background: var(--surface-2);
     font-family: inherit;
   }
-  html:not(.dark) .leaflet-container {
-    @apply bg-zinc-200;
-  }
   .leaflet-tile-pane {
-    filter: brightness(0.82) contrast(1.05) saturate(0.9);
+    filter: brightness(0.86) contrast(1.04) saturate(0.92);
   }
   html:not(.dark) .leaflet-tile-pane {
     filter: none;
   }
+  .leaflet-control-attribution {
+    background: rgba(0, 0, 0, 0.45) !important;
+    color: #cfd6cb !important;
+    font-size: 9px !important;
+  }
+  html:not(.dark) .leaflet-control-attribution {
+    background: rgba(255, 255, 255, 0.8) !important;
+    color: #5b6556 !important;
+  }
   .leaflet-popup-content-wrapper,
   .leaflet-popup-tip {
-    @apply bg-ink-850 text-zinc-100;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
   }
-  html:not(.dark) .leaflet-popup-content-wrapper,
-  html:not(.dark) .leaflet-popup-tip {
-    @apply bg-white text-zinc-900;
+  .leaflet-popup-content {
+    margin: 10px 12px;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-white/10 bg-ink-900/80 shadow-soft backdrop-blur;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
   }
-  html:not(.dark) .card {
-    @apply border-zinc-200 bg-white;
+  .card-tight {
+    border-radius: 1rem;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition
-      disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-xl text-sm font-medium transition;
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+    color: var(--text);
+  }
+  .btn:active {
+    transform: translateY(1px);
   }
   .btn-primary {
-    @apply btn bg-lime-400 text-ink-950 hover:bg-lime-500;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .btn-primary:hover {
+    filter: brightness(1.05);
   }
   .btn-ghost {
-    @apply btn border border-white/15 text-zinc-200 hover:bg-white/5;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
   }
-  html:not(.dark) .btn-ghost {
-    @apply border-zinc-300 text-zinc-700 hover:bg-zinc-100;
+  .btn-ghost:hover {
+    border-color: var(--border-strong);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .field {
-    @apply w-full rounded-xl border border-white/15 bg-ink-950/60 px-3 py-2 text-sm text-zinc-100
-      placeholder:text-zinc-500 focus:border-lime-400 focus:outline-none focus:ring-2 focus:ring-lime-400/30;
+    width: 100%;
+    min-height: 2.75rem;
+    border-radius: 0.85rem;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 0.55rem 0.8rem;
+    font-size: 0.925rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  html:not(.dark) .field {
-    @apply border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400;
+  .field::placeholder {
+    color: var(--faint);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
   }
   .label {
-    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-400;
-  }
-  html:not(.dark) .label {
-    @apply text-zinc-500;
+    display: block;
+    margin-bottom: 0.3rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium leading-none;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .chip-accent {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent);
+  }
+  /* Interaktive Chips brauchen eine größere Trefferfläche (Touch ≥ 36 px) */
+  .chip-btn {
+    min-height: 2.25rem;
+    padding-inline: 0.75rem;
+  }
+  .hairline {
+    border-color: var(--border);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .faint {
+    color: var(--faint);
   }
 }
 
-/* Scrollbar dezent */
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Dezente Scrollbar */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--border-strong);
   border-radius: 999px;
 }
-html:not(.dark) ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.18);
+::-webkit-scrollbar-track {
+  background: transparent;
 }

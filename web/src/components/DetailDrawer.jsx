@@ -1,4 +1,5 @@
 // Detailansicht: Beschreibung und Zustand werden erst beim Öffnen geladen.
+// Auf dem Handy als Sheet von unten, am Desktop als Seitenpanel.
 
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
@@ -24,29 +25,42 @@ export default function DetailDrawer({ url, onClose }) {
   }, [url, onClose])
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <aside className="relative flex h-full w-full max-w-md flex-col border-l border-white/10 bg-ink-900 shadow-soft">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-          <h3 className="text-sm font-semibold">Anzeige</h3>
-          <button className="btn-ghost" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-end sm:justify-end">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <aside
+        className="relative flex h-[86vh] w-full flex-col overflow-hidden rounded-t-2xl border-t sm:h-full sm:max-w-md sm:rounded-none sm:border-l sm:border-t-0"
+        style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+      >
+        <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: 'var(--border)' }}>
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-6 rounded-full sm:hidden" style={{ background: 'var(--border-strong)' }} />
+            <h3 className="text-sm font-semibold">Anzeige</h3>
+          </div>
+          <button className="btn btn-ghost px-3 text-xs" onClick={onClose}>
             Schließen
           </button>
         </div>
+
         <div className="flex-1 overflow-auto p-4 text-sm">
-          {error && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-rose-300">{error}</p>}
-          {!data && !error && <p className="text-zinc-500">Lade Beschreibung …</p>}
+          {error && (
+            <p className="rounded-xl px-3 py-2" style={{ background: 'rgba(244,63,94,.12)', color: '#fda4af' }}>
+              {error}
+            </p>
+          )}
+          {!data && !error && (
+            <p style={{ color: 'var(--faint)' }}>Lade Beschreibung …</p>
+          )}
           {data && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {data.condition && (
-                <div className="text-zinc-400">
-                  Zustand: <span className="text-zinc-200">{data.condition}</span>
+                <div className="text-xs" style={{ color: 'var(--muted)' }}>
+                  Zustand: <span style={{ color: 'var(--text)' }}>{data.condition}</span>
                 </div>
               )}
-              <div className="whitespace-pre-wrap leading-relaxed text-zinc-200">
+              <div className="whitespace-pre-wrap leading-relaxed">
                 {data.descriptionText || 'Keine Beschreibung hinterlegt.'}
               </div>
-              <a className="btn-primary inline-flex" href={url} target="_blank" rel="noopener noreferrer">
+              <a className="btn btn-primary w-full" href={url} target="_blank" rel="noopener noreferrer">
                 Bei Kleinanzeigen öffnen
               </a>
             </div>
