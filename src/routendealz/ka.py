@@ -18,7 +18,6 @@ import logging
 import re
 import time
 from typing import Any
-from urllib.parse import quote_plus
 
 import httpx
 from bs4 import BeautifulSoup
@@ -92,8 +91,6 @@ class KaScraper:
         finally:
             if fresh:
                 await client.aclose()
-        if res.status_code in (301, 302):
-            res = await self._client.get(str(res.url), params=params)
         if res.status_code in (403, 429, 503):
             self._backoff = min(30.0, max(self.cfg.ka_min_interval, self._backoff * 2) or 5.0)
             raise Gedrosselt(f"HTTP {res.status_code} bei {url}")

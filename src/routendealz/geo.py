@@ -54,6 +54,37 @@ class Geocoder:
     def _store(self, key: str, value: Any) -> None:
         self._mem[key] = (time.time(), value)
 
+    async def search_places(self, query: str, limit: int = 5) -> list[dict]:
+        """Ortsvorschläge für die Eingabefelder (ohne Geocode-Zwang)."""
+        await self._throttle()
+        res = await self._client.get(
+            f"{self.cfg.nominatim_url.rstrip('/')}/search",
+            params={
+                "q": query,
+                "format": "jsonv2",
+                "limit": limit,
+                "countrycodes": "de",
+                "addressdetails": 1,
+                "accept-language": "de",
+            },
+        )
+        res.raise_for_status()
+        out = []
+        for item in res.json():
+            addr = item.get("address") or {}
+            short = ", ".join(
+                x for x in [addr.get("city") or addr.get("town"), addr.get("postcode")] if x
+            )
+            out.append(
+                {
+                    "label": item.get("display_name", ""),
+                    "short": short or item.get("display_name", ""),
+                    "lat": float(item["lat"]),
+                    "lon": float(item["lon"]),
+                }
+            )
+        return out
+
     async def geocode(self, query: str) -> dict:
         """Freitext (Ort, Adresse, PLZ) → Koordinaten + Anzeigelabel."""
         key = f"f:{query.strip().lower()}"

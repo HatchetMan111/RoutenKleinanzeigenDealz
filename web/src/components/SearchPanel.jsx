@@ -348,7 +348,11 @@ export default function SearchPanel({
       </label>
 
       {busy && (job?.plzTotal || 0) > 0 && (
-        <div className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
+        <div
+          className="rounded-xl border p-2.5"
+          style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}
+          aria-live="polite"
+        >
           <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--muted)' }}>
             <span>PLZ {job.plzDone}/{job.plzTotal}</span>
             <span>{Math.round(job.progress ?? 0)} %</span>

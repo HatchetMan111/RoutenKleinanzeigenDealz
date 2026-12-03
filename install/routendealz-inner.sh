@@ -30,7 +30,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   python3 python3-venv python3-pip sqlite3 curl ca-certificates \
-  nodejs npm build-essential >/dev/null
+  nodejs npm >/dev/null
 
 msg_info "Lege Nutzer $APP_USER an"
 if ! id "$APP_USER" >/dev/null 2>&1; then

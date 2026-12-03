@@ -12,16 +12,16 @@ function Toggle({ checked, onChange, label }) {
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className="relative h-7 w-12 shrink-0 rounded-full border transition"
+      className="relative h-9 w-16 shrink-0 rounded-full border transition"
       style={{
         background: checked ? 'var(--accent)' : 'var(--surface-2)',
         borderColor: checked ? 'var(--accent)' : 'var(--border)',
       }}
     >
       <span
-        className="absolute top-0.5 h-5 w-5 rounded-full transition-all"
+        className="absolute top-0.5 h-7 w-7 rounded-full transition-all"
         style={{
-          left: checked ? '1.6rem' : '0.2rem',
+          left: checked ? '2.2rem' : '0.2rem',
           background: checked ? 'var(--accent-ink)' : 'var(--muted)',
         }}
       />

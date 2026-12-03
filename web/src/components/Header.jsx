@@ -2,7 +2,7 @@
 // Auf schmalen Geräten rutscht die Navigation in eine zweite Zeile, damit
 // nichts über den Rand hinausragt (und die Seite nicht seitlich kippt).
 
-export default function Header({ theme, onTheme, tab, onTab, unread = 0 }) {
+export default function Header({ theme, onTheme, tab, onTab, unread = 0, onBell }) {
   const iconBtn =
     'grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition active:translate-y-px'
   const style = { background: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text)' }
@@ -41,7 +41,7 @@ export default function Header({ theme, onTheme, tab, onTab, unread = 0 }) {
           <button
             className={iconBtn}
             style={style}
-            onClick={() => onTab('search')}
+            onClick={onBell}
             title="Benachrichtigungen"
             aria-label="Benachrichtigungen"
           >

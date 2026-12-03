@@ -41,6 +41,7 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [config, setConfig] = useState(null)
   const [condensed, setCondensed] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
 
   const notify = useCallback((text, tone = 'ok') => setToast({ text, tone, id: Date.now() }), [])
   const refreshSide = useCallback(() => {
@@ -240,6 +241,7 @@ export default function App() {
         tab={tab}
         onTab={setTab}
         unread={notifications.filter((n) => !n.read_at).length}
+        onBell={() => setNotifOpen(true)}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-8 pt-3 sm:px-4 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start lg:gap-4">
@@ -327,6 +329,36 @@ export default function App() {
         RoutenDealz · lokale Streckensuche · Umweg in Minuten, nicht Luftlinie
       </footer>
 
+      {notifOpen && (
+        <div className="fixed inset-0 z-40 flex justify-end">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setNotifOpen(false)} />
+          <div
+            className="relative h-full w-full max-w-sm overflow-auto border-l p-3"
+            style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+          >
+            <div className="mb-2 flex justify-end">
+              <button className="btn btn-ghost px-3 text-xs" onClick={() => setNotifOpen(false)}>
+                Schließen
+              </button>
+            </div>
+            <NotificationsPanel
+              items={notifications}
+              onRead={async () => {
+                await api.notificationsRead()
+                refreshSide()
+              }}
+              onOpen={(n) => {
+                setNotifOpen(false)
+                if (n.job_id) {
+                  setJobId(n.job_id)
+                  setMaxDetour(null)
+                  setCondensed(isNarrow())
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
       {detailUrl && <DetailDrawer url={detailUrl} onClose={() => setDetailUrl(null)} />}
       {toast && <Toast key={toast.id} toast={toast} onDone={() => setToast(null)} />}
     </div>

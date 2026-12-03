@@ -14,20 +14,6 @@ from contextlib import contextmanager
 from typing import Any, Iterable, Iterator
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id          TEXT PRIMARY KEY,
-    email       TEXT UNIQUE NOT NULL,
-    pw_hash     TEXT NOT NULL,
-    created_at  REAL NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS sessions (
-    token       TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at  REAL NOT NULL,
-    expires_at  REAL NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS jobs (
     id              TEXT PRIMARY KEY,
     user_id         TEXT,
@@ -522,47 +508,54 @@ class Database:
         with self.connect() as con:
             con.execute("DELETE FROM watchlist WHERE ad_id=?", (ad_id,))
 
-    # ── Nutzer ──────────────────────────────────────────────────────────────
-    def count_users(self) -> int:
-        with self.connect() as con:
-            return con.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
-
-    def create_user(self, user_id: str, email: str, pw_hash: str) -> None:
+    # ── Merkliste ───────────────────────────────────────────────────────────
+    def watch_add(self, item: dict) -> str:
+        ad_id = str(item.get("ad_id") or item.get("url"))
         with self.connect() as con:
             con.execute(
-                "INSERT INTO users(id,email,pw_hash,created_at) VALUES(?,?,?,?)",
-                (user_id, email.lower(), pw_hash, time.time()),
+                "INSERT INTO watchlist(ad_id,title,url,price,price_type,image_url,plz,"
+                "city,lat,lon,detour_min,route_km,job_id,status,last_seen_at,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(ad_id) DO UPDATE SET title=excluded.title,url=excluded.url,"
+                "price=excluded.price,price_type=excluded.price_type,"
+                "image_url=excluded.image_url,status='active'",
+                (
+                    ad_id,
+                    item.get("title", ""),
+                    item.get("url", ""),
+                    item.get("price"),
+                    item.get("price_type", "fixed"),
+                    item.get("image_url"),
+                    item.get("plz"),
+                    item.get("city"),
+                    item.get("lat"),
+                    item.get("lon"),
+                    item.get("detour_min"),
+                    item.get("route_km"),
+                    item.get("job_id"),
+                    "active",
+                    time.time(),
+                    time.time(),
+                ),
             )
+        return ad_id
 
-    def get_user_by_email(self, email: str) -> dict | None:
+    def watch_list(self, include_gone: bool = False) -> list[dict]:
+        sql = "SELECT * FROM watchlist"
+        if not include_gone:
+            sql += " WHERE status='active'"
+        sql += " ORDER BY created_at DESC"
         with self.connect() as con:
-            row = con.execute(
-                "SELECT * FROM users WHERE email=?", (email.lower(),)
-            ).fetchone()
-        return dict(row) if row else None
+            rows = con.execute(sql).fetchall()
+        return [dict(r) for r in rows]
 
-    def get_user(self, user_id: str) -> dict | None:
+    def watch_update(self, ad_id: str, **kw: Any) -> None:
+        if not kw:
+            return
+        sets = ", ".join(f"{k}=?" for k in kw)
         with self.connect() as con:
-            row = con.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
-        return dict(row) if row else None
+            con.execute(f"UPDATE watchlist SET {sets} WHERE ad_id=?", (*kw.values(), ad_id))
 
-    def create_session(self, token: str, user_id: str, days: int) -> None:
-        now = time.time()
+    def watch_remove(self, ad_id: str) -> None:
         with self.connect() as con:
-            con.execute(
-                "INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)",
-                (token, user_id, now, now + days * 86400),
-            )
-
-    def session_user(self, token: str) -> dict | None:
-        with self.connect() as con:
-            row = con.execute(
-                "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id "
-                "WHERE s.token=? AND s.expires_at>?",
-                (token, time.time()),
-            ).fetchone()
-        return dict(row) if row else None
-
-    def delete_session(self, token: str) -> None:
-        with self.connect() as con:
-            con.execute("DELETE FROM sessions WHERE token=?", (token,))
+            con.execute("DELETE FROM watchlist WHERE ad_id=?", (ad_id,))

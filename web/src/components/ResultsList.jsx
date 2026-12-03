@@ -250,8 +250,11 @@ export default function ResultsList({
                 <button
                   type="button"
                   onClick={() => onWatch?.(r)}
-                  className="shrink-0 rounded-lg px-1.5 py-0.5 text-[11px] font-medium transition hover:bg-[var(--surface-2)]"
-                  style={{ color: watched?.has(r.ad_id) ? 'var(--accent)' : 'var(--muted)' }}
+                  className="shrink-0 rounded-lg px-2 text-[11px] font-medium transition hover:bg-[var(--surface-2)]"
+                  style={{
+                    minHeight: '2.25rem',
+                    color: watched?.has(r.ad_id) ? 'var(--accent)' : 'var(--muted)',
+                  }}
                   aria-label={watched?.has(r.ad_id) ? 'Von der Merkliste entfernen' : 'Merken'}
                 >
                   {watched?.has(r.ad_id) ? '★ gemerkt' : '☆ merken'}

@@ -7,17 +7,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from routendealz.auth import hash_password, verify_password  # noqa: E402
 from routendealz.db import Database  # noqa: E402
 from routendealz.osrm import Router  # noqa: E402
 from routendealz.config import Config  # noqa: E402
-
-
-def test_passwort_hash_und_pruefung():
-    stored = hash_password("geheim123")
-    assert verify_password("geheim123", stored)
-    assert not verify_password("falsch", stored)
-    assert stored.startswith("pbkdf2_sha256$")
 
 
 def test_db_jobs_und_ergebnisse(tmp_path):

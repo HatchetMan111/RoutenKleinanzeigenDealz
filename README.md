@@ -117,7 +117,6 @@ Die Datei `/opt/routendealz/.env` wird vom systemd-Service geladen:
 | `ROUTENDEALZ_BASE_URL` | – | Basis-URL für Links in Meldungen (Installer setzt die IP) |
 | `ROUTENDEALZ_OSRM` | `router.project-osrm.org` | eigener OSRM-Dienst möglich |
 | `ROUTENDEALZ_NOMINATIM` | `nominatim.openstreetmap.org` | eigene Nominatim-Instanz möglich |
-| `ROUTENDEALZ_ALLOW_REGISTER` | `1` | Registrierung erlauben |
 
 Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 
@@ -153,7 +152,6 @@ Nach Änderungen: `pct exec <id> -- systemctl restart routendealz`.
 | `POST` | `/api/settings/telegram` | Token/Chat-ID/aktiv speichern |
 | `POST` | `/api/settings/telegram/test` | Testnachricht senden |
 | `GET` | `/api/settings/telegram/updates` | Chat-ID aus letzten Bot-Nachrichten |
-| `POST` | `/api/auth/register`, `/login`, `/logout` | Konto (API-seitig optional, UI ohne Login) |
 
 ### Telegram einrichten
 

@@ -123,7 +123,7 @@ class Engine:
         mode: str = "query",
     ) -> tuple[list[dict], bool]:
         """Treffer einer PLZ; zweites Element = aus dem Speicher."""
-        key = cache_key(f"free:{mode}" if mode == "free" else query, plz, radius, category)
+        key = cache_key("free" if mode == "free" else query, plz, radius, category)
         cached = self.db.cache_get(key, self.cfg.cache_ttl_min)
         if cached is not None:
             return cached.get("listings", []), True

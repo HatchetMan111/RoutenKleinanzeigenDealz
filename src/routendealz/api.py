@@ -1,26 +1,24 @@
 """FastAPI-Anwendung: JSON-API unter /api, dazu das gebaute React-Frontend.
 
-Bewusst ohne HTTPS und ohne Login-Zwang: Der Container hängt im LAN, die App
-funktioniert im Haushalt-Modus sofort. Wer Konten will, aktiviert die
-Registrierung (Standard: an).
+Bewusst ohne Login: Der Container hängt im LAN, die App läuft als lokaler
+Haushalt. Konten gibt es nicht – gespeicherte Suchen und Merkliste gehören
+immer demselben Haushalt.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .auth import hash_password, new_token, verify_password
 from .config import get_config
 from .db import Database, new_id
 from .geo import GeocodeError
@@ -37,9 +35,6 @@ CFG.ensure_dirs()
 DB = Database(CFG.db_path)
 ENGINE = Engine(CFG, DB)
 NOTIFY = NotifyWorker(CFG, DB, ENGINE)
-
-SESSION_COOKIE = "rd_session"
-
 
 # ── Modelle ─────────────────────────────────────────────────────────────────
 class GeoIn(BaseModel):
@@ -62,16 +57,6 @@ class SearchIn(JobIn):
     intervalMin: int = Field(default=180, ge=10, le=10080)
 
 
-class RegisterIn(BaseModel):
-    email: str
-    password: str = Field(min_length=8, max_length=200)
-
-
-class LoginIn(BaseModel):
-    email: str
-    password: str
-
-
 class TelegramIn(BaseModel):
     enabled: bool = True
     chatId: str = Field(default="", max_length=40)
@@ -80,22 +65,6 @@ class TelegramIn(BaseModel):
 
 
 # ── Helfer ──────────────────────────────────────────────────────────────────
-def current_user(request: Request) -> dict | None:
-    token = request.cookies.get(SESSION_COOKIE)
-    if not token:
-        return None
-    return DB.session_user(token)
-
-
-def optional_user(request: Request) -> dict | None:
-    return current_user(request)
-
-
-def user_or_none(request: Request) -> str | None:
-    user = current_user(request)
-    return user["id"] if user else None
-
-
 def parse_terms(query: str, queries: list[str] | None) -> list[str]:
     """Suchbegriffe aus Liste oder Komma/Zeilen-Text, dedupliziert, max. 8."""
     raw = queries if queries else str(query or "").replace("\n", ",").split(",")
@@ -192,8 +161,7 @@ async def health() -> dict:
     return {
         "ok": True,
         "version": __version__,
-        "users": DB.count_users(),
-        "registerOpen": CFG.allow_register,
+        "watchlist": len(DB.watch_list()),
         "notifyWebhook": bool(CFG.notify_webhook),
     }
 
@@ -208,52 +176,23 @@ async def config() -> dict:
         "maxPlz": CFG.max_plz,
         "cacheTtlMin": CFG.cache_ttl_min,
         "notifyIntervalMin": CFG.notify_interval_min,
-        "registerOpen": CFG.allow_register,
         "osrm": CFG.osrm_url,
     }
 
 
 @app.get("/api/autocomplete")
 async def autocomplete(q: str = Query(min_length=2, max_length=120)) -> list[dict]:
-    """Ortsvorschläge für Start/Ziel (Nominatim, gemässigt)."""
+    """Ortsvorschläge für Start/Ziel (Nominatim, gedrosselt)."""
     try:
-        await ENGINE.geo._throttle()
-        res = await ENGINE.geo._client.get(
-            f"{CFG.nominatim_url.rstrip('/')}/search",
-            params={
-                "q": q,
-                "format": "jsonv2",
-                "limit": 5,
-                "countrycodes": "de",
-                "addressdetails": 1,
-                "accept-language": "de",
-            },
-        )
-        res.raise_for_status()
-        data = res.json()
+        return await ENGINE.geo.search_places(q)
     except Exception as exc:  # noqa: BLE001
         log.warning("Autocomplete fehlgeschlagen: %s", exc)
         return []
-    out = []
-    for item in data:
-        addr = item.get("address") or {}
-        out.append(
-            {
-                "label": item.get("display_name", ""),
-                "short": ", ".join(
-                    x for x in [addr.get("city") or addr.get("town"), addr.get("postcode")] if x
-                )
-                or item.get("display_name", ""),
-                "lat": float(item["lat"]),
-                "lon": float(item["lon"]),
-            }
-        )
-    return out
 
 
 # ── Jobs ────────────────────────────────────────────────────────────────────
 @app.post("/api/jobs")
-async def create_job(payload: JobIn, request: Request) -> dict:
+async def create_job(payload: JobIn) -> dict:
     a, b = await geocode_pair(payload.start, payload.goal)
     terms = parse_terms(payload.query, payload.queries)
     if not terms and payload.mode != "free":
@@ -261,7 +200,7 @@ async def create_job(payload: JobIn, request: Request) -> dict:
     if payload.mode == "free":
         terms = ["Zu verschenken"]
     job_id = ENGINE.start_job(
-        user_id=user_or_none(request),
+        user_id=None,
         start_label=a["label"],
         start_lat=a["lat"],
         start_lon=a["lon"],
@@ -280,8 +219,8 @@ async def create_job(payload: JobIn, request: Request) -> dict:
 
 
 @app.get("/api/jobs")
-async def jobs(request: Request) -> list[dict]:
-    user_id = user_or_none(request)
+async def jobs() -> list[dict]:
+    user_id = None
     out = []
     for job in DB.list_jobs(user_id, limit=25):
         out.append(
@@ -336,12 +275,12 @@ async def detail(url: str = Query(min_length=10, max_length=500)) -> dict:
 
 # ── Gespeicherte Suchen ─────────────────────────────────────────────────────
 @app.get("/api/searches")
-async def searches(request: Request) -> list[dict]:
-    return DB.list_searches(user_or_none(request))
+async def searches() -> list[dict]:
+    return DB.list_searches(None)
 
 
 @app.post("/api/searches")
-async def create_search(payload: SearchIn, request: Request) -> dict:
+async def create_search(payload: SearchIn) -> dict:
     a, b = await geocode_pair(payload.start, payload.goal)
     terms = parse_terms(payload.query, payload.queries)
     if not terms and payload.mode != "free":
@@ -349,7 +288,7 @@ async def create_search(payload: SearchIn, request: Request) -> dict:
     if payload.mode == "free":
         terms = ["Zu verschenken"]
     search_id = DB.create_search(
-        user_id=user_or_none(request),
+        user_id=None,
         name=payload.name or ("Zu verschenken" if payload.mode == "free" else ", ".join(terms)),
         start_label=a["label"],
         start_lat=a["lat"],
@@ -377,20 +316,20 @@ async def run_search(search_id: str) -> dict:
 
 
 @app.delete("/api/searches/{search_id}")
-async def delete_search(search_id: str, request: Request) -> dict:
-    DB.delete_search(search_id, user_or_none(request))
+async def delete_search(search_id: str) -> dict:
+    DB.delete_search(search_id, None)
     return {"ok": True}
 
 
 # ── Benachrichtigungen ──────────────────────────────────────────────────────
 @app.get("/api/notifications")
-async def notifications(request: Request) -> list[dict]:
-    return DB.list_notifications(user_or_none(request))
+async def notifications() -> list[dict]:
+    return DB.list_notifications(None)
 
 
 @app.post("/api/notifications/read")
-async def notifications_read(request: Request) -> dict:
-    DB.mark_notifications_read(user_or_none(request))
+async def notifications_read() -> dict:
+    DB.mark_notifications_read(None)
     return {"ok": True}
 
 
@@ -419,18 +358,28 @@ async def watch_remove(ad_id: str) -> dict:
 
 
 @app.post("/api/watchlist/check")
-async def watch_check() -> dict:
-    """Alle gemerkten Anzeigen prüfen: noch verfügbar, Preis, Umweg."""
+async def watch_check(limit: int = Query(default=30, ge=1, le=100)) -> dict:
+    """Gemerkte Anzeigen prüfen: noch verfügbar, Preis, Umweg.
+
+    Limit, damit der Aufruf nicht in einen Browser-Timeout läuft; mehrfach
+    aufrufen, bis nichts mehr übrig ist.
+    """
     items = DB.watch_list()
     checked = changed = gone = 0
-    for item in items[:60]:
+    for item in items[:limit]:
         res = await ENGINE.check_watch_item(item)
         checked += 1
         if res.get("status") == "gone":
             gone += 1
         elif res.get("changed"):
             changed += 1
-    return {"checked": checked, "gone": gone, "changed": changed, "total": len(items)}
+    return {
+        "checked": checked,
+        "gone": gone,
+        "changed": changed,
+        "total": len(items),
+        "remaining": max(0, len(items) - checked),
+    }
 
 
 @app.post("/api/watchlist/route")
@@ -520,57 +469,6 @@ async def telegram_updates() -> list[dict]:
 
 
 # ── Konten ──────────────────────────────────────────────────────────────────
-def _set_cookie(response: Response, token: str) -> None:
-    response.set_cookie(
-        SESSION_COOKIE,
-        token,
-        max_age=CFG.session_days * 86400,
-        httponly=True,
-        samesite="lax",
-        path="/",
-    )
-
-
-@app.post("/api/auth/register")
-async def register(payload: RegisterIn, response: Response) -> dict:
-    if not CFG.allow_register:
-        raise HTTPException(status_code=403, detail="Registrierung ist deaktiviert")
-    if DB.get_user_by_email(payload.email):
-        raise HTTPException(status_code=409, detail="E-Mail ist schon vergeben")
-    user_id = new_id("usr")
-    DB.create_user(user_id, payload.email, hash_password(payload.password))
-    token = new_token()
-    DB.create_session(token, user_id, CFG.session_days)
-    _set_cookie(response, token)
-    return {"user": {"id": user_id, "email": payload.email.lower()}}
-
-
-@app.post("/api/auth/login")
-async def login(payload: LoginIn, response: Response) -> dict:
-    user = DB.get_user_by_email(payload.email)
-    if not user or not verify_password(payload.password, user["pw_hash"]):
-        raise HTTPException(status_code=401, detail="E-Mail oder Passwort falsch")
-    token = new_token()
-    DB.create_session(token, user["id"], CFG.session_days)
-    _set_cookie(response, token)
-    return {"user": {"id": user["id"], "email": user["email"]}}
-
-
-@app.post("/api/auth/logout")
-async def logout(request: Request, response: Response) -> dict:
-    token = request.cookies.get(SESSION_COOKIE)
-    if token:
-        DB.delete_session(token)
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    return {"ok": True}
-
-
-@app.get("/api/auth/me")
-async def me(request: Request) -> dict:
-    user = current_user(request)
-    return {"user": {"id": user["id"], "email": user["email"]} if user else None}
-
-
 # ── Statisches Frontend ─────────────────────────────────────────────────────
 WEB_DIST = Path(CFG.web_dist)
 if WEB_DIST.exists():
@@ -580,6 +478,8 @@ if WEB_DIST.exists():
 
     @app.get("/{full_path:path}")
     async def spa(full_path: str) -> FileResponse:
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Unbekannter API-Pfad")
         candidate = WEB_DIST / full_path
         if full_path and candidate.is_file():
             return FileResponse(candidate)

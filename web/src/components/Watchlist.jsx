@@ -145,7 +145,8 @@ export default function Watchlist({ items, onRemove, onCheck, onRoute, busy, not
                     {r.plz} {r.city}
                   </span>
                   <button
-                    className="shrink-0 underline-offset-2 hover:underline"
+                    className="shrink-0 rounded-lg px-2 underline-offset-2 hover:bg-[var(--surface-2)] hover:underline"
+                    style={{ minHeight: '2.25rem' }}
                     onClick={() => onRemove(r.ad_id)}
                   >
                     entfernen

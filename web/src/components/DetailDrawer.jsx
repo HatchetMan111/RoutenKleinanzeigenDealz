@@ -50,6 +50,11 @@ export default function DetailDrawer({ url, onClose }) {
           {!data && !error && (
             <p style={{ color: 'var(--faint)' }}>Lade Beschreibung …</p>
           )}
+          {data && data.available === false && (
+            <p className="rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(244,63,94,.12)', color: '#fda4af' }}>
+              Diese Anzeige ist nicht mehr verfügbar.
+            </p>
+          )}
           {data && (
             <div className="space-y-4">
               {data.condition && (
@@ -60,9 +65,11 @@ export default function DetailDrawer({ url, onClose }) {
               <div className="whitespace-pre-wrap leading-relaxed">
                 {data.descriptionText || 'Keine Beschreibung hinterlegt.'}
               </div>
-              <a className="btn btn-primary w-full" href={url} target="_blank" rel="noopener noreferrer">
-                Bei Kleinanzeigen öffnen
-              </a>
+              {data.available !== false && (
+                <a className="btn btn-primary w-full" href={url} target="_blank" rel="noopener noreferrer">
+                  Bei Kleinanzeigen öffnen
+                </a>
+              )}
             </div>
           )}
         </div>

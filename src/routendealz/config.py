@@ -25,13 +25,6 @@ def _float(name: str, default: float) -> float:
         return default
 
 
-def _bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name, "").strip().lower()
-    if not raw:
-        return default
-    return raw in {"1", "true", "yes", "on"}
-
-
 @dataclass
 class Config:
     # ── Server ──────────────────────────────────────────────────────────────
@@ -116,14 +109,6 @@ class Config:
     )
     # Absolute Basis-URL für Links in Benachrichtigungen (ohne trailing slash)
     base_url: str = field(default_factory=lambda: os.environ.get("ROUTENDEALZ_BASE_URL", ""))
-
-    # ── Accounts ────────────────────────────────────────────────────────────
-    # Ohne Registrierung bleibt die App im "Haushalt"-Modus: alles lokal, keine
-    # Logins. Wer Konten will (gespeicherte Suchen pro Nutzer), setzt auf 1.
-    allow_register: bool = field(
-        default_factory=lambda: _bool("ROUTENDEALZ_ALLOW_REGISTER", True)
-    )
-    session_days: int = field(default_factory=lambda: _int("ROUTENDEALZ_SESSION_DAYS", 30))
 
     def ensure_dirs(self) -> None:
         os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
